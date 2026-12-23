@@ -2,29 +2,31 @@
 > test
 > node --test tests/engine.test.cjs
 
-✔ disabled and wrong role never start (6.780627ms)
-✔ standby, repeat and switching roles cancel pending actions (0.559531ms)
-✔ settings round trip, conflict recovery, limits (2.34959ms)
-✔ free random keys, delay and completion (1.202346ms)
-✔ free timeout (0.226871ms)
-✔ hold random keys, delay and completion (1.691632ms)
-✔ hold timeout (0.185028ms)
-✔ NPC request then immediate stop on Approved (0.360682ms)
-✔ partial increment at maximum budget (0.31261ms)
-✔ cargo waits on progress, ignores other slots, consumes one per completion (0.917308ms)
-✔ empty inventory and prefilled slots (0.29277ms)
-✔ invalid progress fails closed (0.337592ms)
-✔ closing any simulated window cancels all work (0.400632ms)
-✔ panic with three concurrent jobs and muted notifications (0.664709ms)
-✔ idle load: no scheduled callbacks during 24 simulated hours (0.238549ms)
-✔ observation starts only on bind and stops when menu disappears (0.952321ms)
-✔ observation cancels on focus loss (0.752942ms)
-✔ late frame cannot resume stopped observation (0.409335ms)
-ℹ tests 18
+✔ disabled and wrong role never start (2.718303ms)
+✔ standby, repeat and switching roles cancel pending actions (0.451579ms)
+✔ settings round trip, conflict recovery, limits (1.139592ms)
+✔ free random keys, delay and completion (0.88529ms)
+✔ free timeout (0.324567ms)
+✔ hold random keys, delay and completion (1.228325ms)
+✔ hold timeout (0.41281ms)
+✔ NPC request then immediate stop on Approved (0.285659ms)
+✔ partial increment at maximum budget (0.184387ms)
+✔ cargo waits on progress, ignores other slots, consumes one per completion (0.595504ms)
+✔ empty inventory and prefilled slots (0.313711ms)
+✔ invalid progress fails closed (0.184197ms)
+✔ closing any simulated window cancels all work (0.327653ms)
+✔ panic with three concurrent jobs and muted notifications (0.202234ms)
+✔ idle load: no scheduled callbacks during 24 simulated hours (0.136976ms)
+✔ observation starts only on bind and stops when menu disappears (0.41904ms)
+✔ observation cancels on focus loss (0.172499ms)
+✔ late frame cannot resume stopped observation (0.35272ms)
+✔ one click per hotkey after delay; a second key cancels pending input (0.276355ms)
+✔ missing menu or focus loss does not launch a delayed action (0.16017ms)
+ℹ tests 20
 ℹ suites 0
-ℹ pass 18
+ℹ pass 20
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 97.078841
+ℹ duration_ms 85.406322
