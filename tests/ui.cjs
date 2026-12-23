@@ -141,6 +141,10 @@ async function run() {
     // Exercise the desktop JS adapter without asserting that Win32 ran.
     await page.addInitScript(() => {
       const timeouts = new Map();
+      window.sdObserve = async (id, w) =>
+        w
+          ? { Error: "Фокус Roblox потерян" }
+          : { Window: 7, State: "Активная клавиша" };
       window.sdLoad = async () =>
         JSON.stringify({ free: { delay: 65, enabled: true } });
       window.sdSave = async (s) => {
@@ -185,6 +189,18 @@ async function run() {
       ),
     );
     await other.close();
+    await click("#mode");
+    await status("free", "Standby");
+    await page.evaluate(() => window.hot("F6"));
+    await status("free", "Running");
+    assert.equal(await page.textContent("#free .status"), "Активная клавиша");
+    await status("free", "Stopped");
+    assert.equal(
+      await page.textContent("#free .status"),
+      "Фокус Roblox потерян",
+    );
+    await click("#mode");
+    await status("free", "Standby");
     assert.deepEqual(errors, []);
     console.log("UI OK", file);
   } finally {

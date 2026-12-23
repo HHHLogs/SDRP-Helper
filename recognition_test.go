@@ -1,0 +1,108 @@
+package main
+
+import (
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestReferences(t *testing.T) {
+	files, _ := filepath.Glob("RobloxPlayerBeta_*")
+	if len(files) < 8 {
+		t.Fatal("missing reference images")
+	}
+	for _, path := range files {
+		prefix := strings.Split(path, "_")[1][:3]
+		want := map[string]string{"ALo": "Активная клавиша", "GTT": "Предложение суммы", "0Up": "Выбран отсек 1", "OBN": "Выбран отсек 2", "xaC": "Выбран отсек 3", "TQ1": "Выбран отсек 4", "2q7": "Выбран отсек 5", "fNz": "Выбран отсек 6"}[prefix]
+		if want == "" {
+			continue
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, _, err := image.Decode(file)
+		file.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, width := range []int{1920, 1280, 1600} {
+			height := img.Bounds().Dy() * width / 1920
+			f := frame{make([]byte, width*height*4), width, height}
+			for y := 0; y < height; y++ {
+				for x := 0; x < width; x++ {
+					r, g, b, _ := img.At(x*1920/width, y*1920/width).RGBA()
+					i := 4 * (y*width + x)
+					f.pixels[i] = byte(b >> 8)
+					f.pixels[i+1] = byte(g >> 8)
+					f.pixels[i+2] = byte(r >> 8)
+				}
+			}
+			for _, id := range []string{"cargo", "free", "border"} {
+				expected := ""
+				if id == "cargo" && strings.HasPrefix(want, "Выбран") || id == "free" && prefix == "ALo" || id == "border" && prefix == "GTT" {
+					expected = want
+				}
+				if got := recognize(f, id); got != expected {
+					t.Errorf("%s %d %s: got %q want %q", prefix, width, id, got, expected)
+				}
+			}
+		}
+	}
+}
+
+func TestIndependentScale(t *testing.T) {
+	for _, tc := range []struct {
+		prefix, id string
+		area       image.Rectangle
+		anchor     image.Point
+	}{
+		{"TQ1", "cargo", image.Rect(1580, 380, 1905, 682), image.Pt(1920, 540)},
+		{"ALo", "free", image.Rect(800, 545, 1120, 715), image.Pt(960, 540)},
+		{"GTT", "border", image.Rect(742, 322, 1177, 752), image.Pt(960, 540)},
+	} {
+		files, _ := filepath.Glob("RobloxPlayerBeta_" + tc.prefix + "*")
+		if len(files) != 1 {
+			t.Fatal(tc.prefix)
+		}
+		file, err := os.Open(files[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, _, err := image.Decode(file)
+		file.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, percent := range []int{75, 100, 125, 150} {
+			f := frame{make([]byte, 1920*1080*4), 1920, 1080}
+			if recognize(f, tc.id) != "" {
+				t.Fatal("blank frame")
+			}
+			for y := 0; y < 1080; y++ {
+				yy := tc.anchor.Y + (y-tc.anchor.Y)*100/percent
+				if yy < tc.area.Min.Y || yy >= tc.area.Max.Y {
+					continue
+				}
+				for x := 0; x < 1920; x++ {
+					xx := tc.anchor.X + (x-tc.anchor.X)*100/percent
+					if !image.Pt(xx, yy).In(tc.area) {
+						continue
+					}
+					r, g, b, _ := img.At(xx, yy).RGBA()
+					i := 4 * (1920*y + x)
+					f.pixels[i] = byte(b >> 8)
+					f.pixels[i+1] = byte(g >> 8)
+					f.pixels[i+2] = byte(r >> 8)
+				}
+			}
+			if got := recognize(f, tc.id); got == "" {
+				t.Errorf("%s %d%%", tc.id, percent)
+			}
+		}
+	}
+}

@@ -2,8 +2,12 @@ all modules verified
 === RUN   TestPage
 --- PASS: TestPage (0.00s)
 === RUN   TestSave
---- PASS: TestSave (0.01s)
+--- PASS: TestSave (0.00s)
 === RUN   TestCodes
 --- PASS: TestCodes (0.00s)
+=== RUN   TestReferences
+--- PASS: TestReferences (1.16s)
+=== RUN   TestIndependentScale
+--- PASS: TestIndependentScale (0.25s)
 PASS
-ok  	sdrp	0.021s
+ok  	sdrp	1.425s

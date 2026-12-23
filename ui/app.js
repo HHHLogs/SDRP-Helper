@@ -274,6 +274,10 @@ function card(id) {
  <div class="scene" hidden></div></article>`;
 }
 function select(role) {
+  if (!role) {
+    app.observe = null;
+    document.querySelector(".test").innerHTML = "<i></i>Тестовый режим";
+  }
   app.select(role);
   sync();
   $("choose").hidden = !!role;
@@ -287,6 +291,26 @@ function select(role) {
     `<div class="line"><h2>${roles[role]}</h2><button id="back">${svg("back")}Сменить роль</button></div>
  <p>Включите функцию и нажмите её горячую клавишу. Повторное нажатие остановит сценарий.</p>` +
     list.map(card).join("");
+  if (typeof window.sdObserve === "function") {
+    const btn = document.createElement("button");
+    btn.id = "mode";
+    const refresh = () => {
+      btn.textContent = app.observe
+        ? "Перейти к симулятору"
+        : "Наблюдать за Roblox";
+      document.querySelector(".test").innerHTML =
+        "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
+      if (app.observe)
+        $("desk").querySelector("p").textContent =
+          "Только просмотр · Включите функцию и нажмите бинд в активном окне Roblox. Повторный бинд остановит поиск. Для удержания нет образца.";
+    };
+    btn.onclick = () => {
+      app.observe = app.observe ? null : window.sdObserve;
+      select(role);
+    };
+    refresh();
+    $("back").before(btn);
+  }
   $("back").onclick = () => select(null);
   for (const id of list) {
     const el = $(id),
@@ -362,7 +386,7 @@ function render(m) {
     status = el.querySelector(".status"),
     box = el.querySelector(".scene");
   status.style.color = colors[m.state];
-  status.textContent = labels[m.state];
+  status.textContent = app.observe && m.note ? m.note : labels[m.state];
   box.hidden = !m.open;
   if (!m.open || !m.data) {
     box.replaceChildren();

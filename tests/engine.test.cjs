@@ -199,3 +199,48 @@ test("idle load: no scheduled callbacks during 24 simulated hours", () => {
   assert.equal(jobs.size, 0);
   assert.equal(events.length, 0);
 });
+test("observation starts only on bind and stops when menu disappears", async () => {
+  const { engine, m, press, advance, jobs } = setup();
+  const frames = ["", "Активная клавиша", ""];
+  const windows = [];
+  engine.observe = async (id, h) => {
+    windows.push(h);
+    return { Window: 23, State: frames.shift() };
+  };
+  advance(5000);
+  assert.equal(windows.length, 0);
+  press();
+  await Promise.resolve();
+  assert.equal(m.state, "Waiting");
+  advance(300);
+  await Promise.resolve();
+  assert.equal(m.state, "Running");
+  advance(300);
+  await Promise.resolve();
+  assert.equal(m.state, "Stopped");
+  assert.deepEqual(windows, [0, 23, 23]);
+  assert.equal(jobs.size, 0);
+});
+test("observation cancels on focus loss", async () => {
+  const { engine, m, press, jobs } = setup("cargo");
+  engine.observe = async () => ({ Error: "Фокус Roblox потерян" });
+  press();
+  await Promise.resolve();
+  assert.equal(m.state, "Stopped");
+  assert.equal(jobs.size, 0);
+});
+test("late frame cannot resume stopped observation", async () => {
+  for (const reason of ["bind", "role", "panic"]) {
+    const { engine, m, press, jobs } = setup("border");
+    let done;
+    engine.observe = () => new Promise((r) => (done = r));
+    press();
+    if (reason === "bind") press();
+    if (reason === "role") engine.select("police");
+    if (reason === "panic") engine.hotkey(engine.p.panic);
+    done({ Window: 11, State: "Предложение суммы" });
+    await Promise.resolve();
+    assert.equal(jobs.size, 0);
+    assert.equal(m.state, reason === "role" ? "Standby" : "Stopped");
+  }
+});

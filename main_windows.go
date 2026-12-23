@@ -208,6 +208,7 @@ func run(setup func()) {
 	view.Bind("sdTimer", timer)
 	view.Bind("sdKeys", keys)
 	view.Bind("sdHud", display)
+	view.Bind("sdObserve", observe)
 	if setup != nil {
 		setup()
 	}

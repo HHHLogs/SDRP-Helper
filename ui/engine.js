@@ -122,6 +122,7 @@ class Engine {
     const m = Object.values(this.mods).find((m) => m.cfg.bind === key);
     if (!m || !m.cfg.enabled || this.role !== catalog[m.id].role) return;
     if (active(m)) m.finish("Stopped");
+    else if (this.observe) m.watch();
     else m.start();
   }
 }
@@ -141,6 +142,7 @@ class Session {
     this.open = false;
   }
   cancel() {
+    this.token = Symbol();
     for (const job of this.jobs) this.app.clock.clear(job);
     this.jobs.clear();
   }
@@ -170,6 +172,41 @@ class Session {
     this.open = false;
     if (active(this)) this.finish("Stopped", "Окно закрыто");
     else this.app.render(this);
+  }
+  watch() {
+    this.cancel();
+    this.open = false;
+    this.data = null;
+    if (this.id === "hold")
+      return this.finish("Error", "Нет образца удержания");
+    let windowID = 0,
+      seen = "";
+    const token = this.token;
+    this.update("Waiting", "Поиск меню", true);
+    const scan = async () => {
+      let result;
+      try {
+        result = await this.app.observe(this.id, windowID);
+      } catch {
+        result = { Error: "Ошибка распознавания" };
+      }
+      if (token !== this.token || !active(this)) return;
+      if (result.Error)
+        return this.finish(
+          result.Error.includes("фокус") || result.Error.includes("Фокус")
+            ? "Stopped"
+            : "Error",
+          result.Error,
+        );
+      windowID = result.Window;
+      if (seen && !result.State) return this.finish("Stopped", "Меню исчезло");
+      if (result.State !== seen) {
+        seen = result.State;
+        this.update("Running", seen, true);
+      }
+      this.later(300, scan);
+    };
+    scan();
   }
   start() {
     this.cancel();

@@ -657,7 +657,7 @@ canvas {
 }
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.0</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.1</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="choose">
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -793,6 +793,7 @@ class Engine {
     const m = Object.values(this.mods).find((m) => m.cfg.bind === key);
     if (!m || !m.cfg.enabled || this.role !== catalog[m.id].role) return;
     if (active(m)) m.finish("Stopped");
+    else if (this.observe) m.watch();
     else m.start();
   }
 }
@@ -812,6 +813,7 @@ class Session {
     this.open = false;
   }
   cancel() {
+    this.token = Symbol();
     for (const job of this.jobs) this.app.clock.clear(job);
     this.jobs.clear();
   }
@@ -841,6 +843,41 @@ class Session {
     this.open = false;
     if (active(this)) this.finish("Stopped", "Окно закрыто");
     else this.app.render(this);
+  }
+  watch() {
+    this.cancel();
+    this.open = false;
+    this.data = null;
+    if (this.id === "hold")
+      return this.finish("Error", "Нет образца удержания");
+    let windowID = 0,
+      seen = "";
+    const token = this.token;
+    this.update("Waiting", "Поиск меню", true);
+    const scan = async () => {
+      let result;
+      try {
+        result = await this.app.observe(this.id, windowID);
+      } catch {
+        result = { Error: "Ошибка распознавания" };
+      }
+      if (token !== this.token || !active(this)) return;
+      if (result.Error)
+        return this.finish(
+          result.Error.includes("фокус") || result.Error.includes("Фокус")
+            ? "Stopped"
+            : "Error",
+          result.Error,
+        );
+      windowID = result.Window;
+      if (seen && !result.State) return this.finish("Stopped", "Меню исчезло");
+      if (result.State !== seen) {
+        seen = result.State;
+        this.update("Running", seen, true);
+      }
+      this.later(300, scan);
+    };
+    scan();
   }
   start() {
     this.cancel();
@@ -1232,6 +1269,10 @@ function card(id) {
  <div class="scene" hidden></div></article>`;
 }
 function select(role) {
+  if (!role) {
+    app.observe = null;
+    document.querySelector(".test").innerHTML = "<i></i>Тестовый режим";
+  }
   app.select(role);
   sync();
   $("choose").hidden = !!role;
@@ -1245,6 +1286,26 @@ function select(role) {
     `<div class="line"><h2>${roles[role]}</h2><button id="back">${svg("back")}Сменить роль</button></div>
  <p>Включите функцию и нажмите её горячую клавишу. Повторное нажатие остановит сценарий.</p>` +
     list.map(card).join("");
+  if (typeof window.sdObserve === "function") {
+    const btn = document.createElement("button");
+    btn.id = "mode";
+    const refresh = () => {
+      btn.textContent = app.observe
+        ? "Перейти к симулятору"
+        : "Наблюдать за Roblox";
+      document.querySelector(".test").innerHTML =
+        "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
+      if (app.observe)
+        $("desk").querySelector("p").textContent =
+          "Только просмотр · Включите функцию и нажмите бинд в активном окне Roblox. Повторный бинд остановит поиск. Для удержания нет образца.";
+    };
+    btn.onclick = () => {
+      app.observe = app.observe ? null : window.sdObserve;
+      select(role);
+    };
+    refresh();
+    $("back").before(btn);
+  }
   $("back").onclick = () => select(null);
   for (const id of list) {
     const el = $(id),
@@ -1320,7 +1381,7 @@ function render(m) {
     status = el.querySelector(".status"),
     box = el.querySelector(".scene");
   status.style.color = colors[m.state];
-  status.textContent = labels[m.state];
+  status.textContent = app.observe && m.note ? m.note : labels[m.state];
   box.hidden = !m.open;
   if (!m.open || !m.data) {
     box.replaceChildren();

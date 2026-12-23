@@ -1,0 +1,94 @@
+package main
+
+import (
+	"strings"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+// Only identify the foreground client. No process handle or memory access.
+func player(h uintptr) bool {
+	if h == 0 || call("IsIconic", h) != 0 || call("IsWindowVisible", h) == 0 {
+		return false
+	}
+	var pid uint32
+	call("GetWindowThreadProcessId", h, uintptr(unsafe.Pointer(&pid)))
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(snapshot)
+	var entry windows.ProcessEntry32
+	entry.Size = uint32(unsafe.Sizeof(entry))
+	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
+		if entry.ProcessID == pid {
+			return strings.EqualFold(windows.UTF16ToString(entry.ExeFile[:]), "RobloxPlayerBeta.exe")
+		}
+	}
+	return false
+}
+
+type observation struct {
+	Window uintptr
+	State  string
+	Error  string
+}
+
+func observe(id string, previous uintptr) observation {
+	h := call("GetForegroundWindow")
+	if previous != 0 && h != previous {
+		return observation{Error: "Фокус Roblox потерян"}
+	}
+	if !player(h) {
+		return observation{Error: "Roblox не в фокусе"}
+	}
+	var rect [4]int32
+	if call("GetClientRect", h, uintptr(unsafe.Pointer(&rect))) == 0 {
+		return observation{Error: "Окно недоступно"}
+	}
+	w, height := int(rect[2]), int(rect[3])
+	if w < 480 || height < 270 || w*height > 34000000 {
+		return observation{Error: "Размер окна не поддерживается"}
+	}
+	src := call("GetDC", h)
+	if src == 0 {
+		return observation{Error: "Нет доступа к кадру"}
+	}
+	defer call("ReleaseDC", h, src)
+	dc := g("CreateCompatibleDC", src)
+	if dc == 0 {
+		return observation{Error: "Ошибка захвата"}
+	}
+	defer g("DeleteDC", dc)
+	header := [10]int32{40, int32(w), -int32(height), 32<<16 | 1}
+	var data unsafe.Pointer
+	bmp := g("CreateDIBSection", dc, uintptr(unsafe.Pointer(&header)), 0, uintptr(unsafe.Pointer(&data)), 0, 0)
+	if bmp == 0 {
+		return observation{Error: "Ошибка буфера"}
+	}
+	defer g("DeleteObject", bmp)
+	old := g("SelectObject", dc, bmp)
+	defer g("SelectObject", dc, old)
+	if call("GetForegroundWindow") != h {
+		return observation{Error: "Фокус Roblox потерян"}
+	}
+	if g("BitBlt", dc, 0, 0, uintptr(w), uintptr(height), src, 0, 0, 0x00CC0020) == 0 {
+		return observation{Error: "Ошибка чтения кадра"}
+	}
+	g("GdiFlush")
+	if call("GetForegroundWindow") != h {
+		return observation{Error: "Фокус Roblox потерян"}
+	}
+	f := frame{unsafe.Slice((*byte)(data), w*height*4), w, height}
+	// WebView receives only a status. The temporary bitmap dies on return.
+	for y := 0; y < height; y += 32 {
+		for x := 0; x < w; x += 32 {
+			r, g, b := f.color(x, y)
+			if r+g+b > 24 {
+				return observation{Window: h, State: recognize(f, id)}
+			}
+		}
+	}
+	return observation{Error: "Пустой кадр Roblox"}
+}
