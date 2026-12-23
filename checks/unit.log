@@ -2,26 +2,29 @@
 > test
 > node --test tests/engine.test.cjs
 
-✔ disabled and wrong role never start (3.96361ms)
-✔ standby, repeat and switching roles cancel pending actions (1.06589ms)
-✔ settings round trip, conflict recovery, limits (1.650227ms)
-✔ free random keys, delay and completion (1.916787ms)
-✔ free timeout (0.569465ms)
-✔ hold random keys, delay and completion (2.444389ms)
-✔ hold timeout (0.117096ms)
-✔ NPC request then immediate stop on Approved (0.440121ms)
-✔ partial increment at maximum budget (0.353521ms)
-✔ cargo waits on progress, ignores other slots, consumes one per completion (1.13958ms)
-✔ empty inventory and prefilled slots (0.33996ms)
-✔ invalid progress fails closed (0.262384ms)
-✔ closing any simulated window cancels all work (0.284968ms)
-✔ panic with three concurrent jobs and muted notifications (0.200541ms)
-✔ idle load: no scheduled callbacks during 24 simulated hours (0.132219ms)
-ℹ tests 15
+✔ disabled and wrong role never start (6.780627ms)
+✔ standby, repeat and switching roles cancel pending actions (0.559531ms)
+✔ settings round trip, conflict recovery, limits (2.34959ms)
+✔ free random keys, delay and completion (1.202346ms)
+✔ free timeout (0.226871ms)
+✔ hold random keys, delay and completion (1.691632ms)
+✔ hold timeout (0.185028ms)
+✔ NPC request then immediate stop on Approved (0.360682ms)
+✔ partial increment at maximum budget (0.31261ms)
+✔ cargo waits on progress, ignores other slots, consumes one per completion (0.917308ms)
+✔ empty inventory and prefilled slots (0.29277ms)
+✔ invalid progress fails closed (0.337592ms)
+✔ closing any simulated window cancels all work (0.400632ms)
+✔ panic with three concurrent jobs and muted notifications (0.664709ms)
+✔ idle load: no scheduled callbacks during 24 simulated hours (0.238549ms)
+✔ observation starts only on bind and stops when menu disappears (0.952321ms)
+✔ observation cancels on focus loss (0.752942ms)
+✔ late frame cannot resume stopped observation (0.409335ms)
+ℹ tests 18
 ℹ suites 0
-ℹ pass 15
+ℹ pass 18
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 121.652551
+ℹ duration_ms 97.078841
