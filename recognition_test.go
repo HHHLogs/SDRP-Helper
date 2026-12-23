@@ -47,7 +47,29 @@ func TestReferences(t *testing.T) {
 				if id == "cargo" && strings.HasPrefix(want, "Выбран") || id == "free" && prefix == "ALo" || id == "border" && prefix == "GTT" {
 					expected = want
 				}
-				if got := recognize(f, id); got != expected {
+				l, got := locate(f, id)
+				if expected != "" && got == expected {
+					if id == "free" {
+						key := letter(l)
+						if key != 'E' {
+							t.Errorf("width %d: expected E got %q", width, key)
+						}
+					} else {
+						options := []string{"plus", "minus", "offer"}
+						if id == "cargo" {
+							options = []string{"1", "2", "3", "4", "5", "6"}
+						}
+						for _, op := range options {
+							target, ok := resolve(l, id, op)
+							centers := map[string]image.Point{"plus": {974, 688}, "minus": {806, 689}, "offer": {1067, 689}, "1": {1625, 562}, "2": {1695, 522}, "3": {1798, 522}, "4": {1859, 562}, "5": {1801, 632}, "6": {1693, 632}}
+							delta := target.point.Mul(1920).Div(width).Sub(centers[op])
+							if !ok || !delta.In(image.Rect(-9, -9, 10, 10)) {
+								t.Errorf("bad %s", op)
+							}
+						}
+					}
+				}
+				if got != expected {
 					t.Errorf("%s %d %s: got %q want %q", prefix, width, id, got, expected)
 				}
 			}

@@ -244,3 +244,48 @@ test("late frame cannot resume stopped observation", async () => {
     assert.equal(m.state, reason === "role" ? "Standby" : "Stopped");
   }
 });
+test("one click per hotkey after delay; a second key cancels pending input", async () => {
+  const { engine, m, press, advance, jobs } = setup("border", { delay: 400 });
+  const actions = [];
+  engine.observe = async () => ({ Window: 100, State: "Предложение суммы" });
+  engine.act = async (...args) => {
+    actions.push(args);
+    return { State: "Клик отправлен" };
+  };
+  m.action = "plus";
+  press();
+  await Promise.resolve();
+  advance(399);
+  assert.equal(actions.length, 0);
+  press();
+  advance(500);
+  assert.equal(actions.length, 0);
+  press();
+  await Promise.resolve();
+  advance(400);
+  await Promise.resolve();
+  assert.deepEqual(actions, [["border", 100, "plus", "F7"]]);
+  assert.equal(m.state, "Completed");
+  assert.equal(jobs.size, 0);
+  engine.select("police");
+  assert.equal(m.action, "");
+});
+test("missing menu or focus loss does not launch a delayed action", async () => {
+  for (const frame of [
+    { Window: 4, State: "" },
+    { Error: "Фокус Roblox потерян" },
+  ]) {
+    const { engine, m, press, advance } = setup("cargo");
+    let calls = 0;
+    engine.observe = async () => frame;
+    engine.act = () => {
+      calls++;
+    };
+    m.action = "1";
+    press();
+    await Promise.resolve();
+    advance(5000);
+    assert.equal(m.state, "Stopped");
+    assert.equal(calls, 0);
+  }
+});

@@ -36,6 +36,9 @@ type observation struct {
 }
 
 func observe(id string, previous uintptr) observation {
+	return captureMenu(id, previous, "")
+}
+func captureMenu(id string, previous uintptr, action string) observation {
 	h := call("GetForegroundWindow")
 	if previous != 0 && h != previous {
 		return observation{Error: "Фокус Roblox потерян"}
@@ -86,7 +89,25 @@ func observe(id string, previous uintptr) observation {
 		for x := 0; x < w; x += 32 {
 			r, g, b := f.color(x, y)
 			if r+g+b > 24 {
-				return observation{Window: h, State: recognize(f, id)}
+				l, state := locate(f, id)
+				if action != "" {
+					if state == "" {
+						return observation{Error: "Меню исчезло"}
+					}
+					t, ok := resolve(l, id, action)
+					if !ok {
+						return observation{Error: "Цель не распознана"}
+					}
+					var latest [4]int32
+					if call("GetClientRect", h, uintptr(unsafe.Pointer(&latest))) == 0 || latest != rect || !sendTarget(h, t) {
+						return observation{Error: "Ввод не отправлен"}
+					}
+					state = "Клик отправлен"
+					if t.key != 0 {
+						state = "Нажата " + string(t.key)
+					}
+				}
+				return observation{Window: h, State: state}
 			}
 		}
 	}

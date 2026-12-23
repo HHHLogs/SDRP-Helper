@@ -263,6 +263,23 @@ function footer() {
     svg("keys") + (host ? "Сворачивание в трей" : "Браузерный стенд");
   $("stop").innerHTML = svg("panic") + "Стоп всем <kbd>" + p.panic + "</kbd>";
 }
+function actionPicker(id) {
+  if (!app.observe || !window.sdAct || id === "hold") return "";
+  const choices =
+    id === "free"
+      ? [["letter", "Нажать букву"]]
+      : id === "border"
+        ? [
+            ["plus", "Плюс"],
+            ["minus", "Минус"],
+            ["offer", "Отправить сумму на экране"],
+          ]
+        : Array.from({ length: 6 }, (_, i) => [
+            String(i + 1),
+            "Отсек " + (i + 1),
+          ]);
+  return `<label class="picker">Действие по бинду<select><option value="">Только наблюдать</option>${choices.map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`;
+}
 function card(id) {
   const c = catalog[id];
   return `<article id="${id}"><div class="head">
@@ -271,7 +288,7 @@ function card(id) {
  <input aria-label="Включить ${c.name}" class="switch" type="checkbox" ${p[id].enabled ? "checked" : ""}>
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
  <div class="drawer"><div><div class="inputs">${fields(id)}<label>Уведомления<input data-option="${id}" class="switch" type="checkbox" name="notify" ${p[id].notify ? "checked" : ""}></label></div></div></div>
- <div class="scene" hidden></div></article>`;
+ ${actionPicker(id)}<div class="scene" hidden></div></article>`;
 }
 function select(role) {
   if (!role) {
@@ -302,7 +319,7 @@ function select(role) {
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "Только просмотр · Включите функцию и нажмите бинд в активном окне Roblox. Повторный бинд остановит поиск. Для удержания нет образца.";
+          "Выберите действие и включите функцию. Один бинд в Roblox отправляет один клик или одну букву. Повторное нажатие до отправки отменяет ввод. Лимит симулятора не действует на сумму в игре.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;
@@ -315,6 +332,15 @@ function select(role) {
   for (const id of list) {
     const el = $(id),
       m = app.mods[id];
+    const picker = el.querySelector("select");
+    if (picker)
+      picker.onchange = () => {
+        if (active(m)) m.finish("Stopped");
+        m.action = picker.value;
+        const enabled = Object.values(app.mods).some((x) => x.action);
+        document.querySelector(".test").innerHTML =
+          "<i></i>" + (enabled ? "Ввод Roblox" : "Наблюдение");
+      };
     el.querySelector(".head").onclick = (e) => {
       if (e.target.closest(".bind,input")) return;
       el.querySelector(".summary").setAttribute(
@@ -432,6 +458,7 @@ async function init() {
   }
   p = settings(raw);
   app = new Engine(p, clock, render, hud);
+  app.act = window.sdAct;
   $("roles").innerHTML = Object.entries(roles)
     .map(
       ([id, title]) =>

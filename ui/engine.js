@@ -107,6 +107,7 @@ class Engine {
   select(role) {
     for (const m of Object.values(this.mods)) {
       m.reset();
+      m.action = "";
       m.open = false;
     }
     this.role = role;
@@ -182,6 +183,9 @@ class Session {
     let windowID = 0,
       seen = "";
     const token = this.token;
+    const action = this.action,
+      bind = this.cfg.bind;
+    const start = this.app.clock.now();
     this.update("Waiting", "Поиск меню", true);
     const scan = async () => {
       let result;
@@ -203,6 +207,25 @@ class Session {
       if (result.State !== seen) {
         seen = result.State;
         this.update("Running", seen, true);
+      }
+      if (action) {
+        if (!seen) return this.finish("Stopped", "Меню не открыто");
+        this.later(this.cfg.delay, async () => {
+          if (this.cfg.bind !== bind || this.app.clock.now() - start > 7000)
+            return this.finish("Stopped", "Повторите бинд");
+          let response;
+          try {
+            response = await this.app.act(this.id, windowID, action, bind);
+          } catch {
+            response = { Error: "Ошибка ввода" };
+          }
+          if (token !== this.token || !active(this)) return;
+          this.finish(
+            response.Error ? "Stopped" : "Completed",
+            response.Error || response.State,
+          );
+        });
+        return;
       }
       this.later(300, scan);
     };

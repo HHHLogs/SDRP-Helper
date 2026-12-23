@@ -649,3 +649,17 @@ canvas {
   background-repeat: no-repeat;
   background-origin: border-box;
 }
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px 18px;
+}
+.picker select {
+  border-radius: 8px;
+  padding: 8px;
+  background: #24232a;
+  color: white;
+  border: 1px solid var(--border);
+  font: inherit;
+}

@@ -655,9 +655,23 @@ canvas {
   background-repeat: no-repeat;
   background-origin: border-box;
 }
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px 18px;
+}
+.picker select {
+  border-radius: 8px;
+  padding: 8px;
+  background: #24232a;
+  color: white;
+  border: 1px solid var(--border);
+  font: inherit;
+}
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.1</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.2</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="choose">
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -778,6 +792,7 @@ class Engine {
   select(role) {
     for (const m of Object.values(this.mods)) {
       m.reset();
+      m.action = "";
       m.open = false;
     }
     this.role = role;
@@ -853,6 +868,9 @@ class Session {
     let windowID = 0,
       seen = "";
     const token = this.token;
+    const action = this.action,
+      bind = this.cfg.bind;
+    const start = this.app.clock.now();
     this.update("Waiting", "Поиск меню", true);
     const scan = async () => {
       let result;
@@ -874,6 +892,25 @@ class Session {
       if (result.State !== seen) {
         seen = result.State;
         this.update("Running", seen, true);
+      }
+      if (action) {
+        if (!seen) return this.finish("Stopped", "Меню не открыто");
+        this.later(this.cfg.delay, async () => {
+          if (this.cfg.bind !== bind || this.app.clock.now() - start > 7000)
+            return this.finish("Stopped", "Повторите бинд");
+          let response;
+          try {
+            response = await this.app.act(this.id, windowID, action, bind);
+          } catch {
+            response = { Error: "Ошибка ввода" };
+          }
+          if (token !== this.token || !active(this)) return;
+          this.finish(
+            response.Error ? "Stopped" : "Completed",
+            response.Error || response.State,
+          );
+        });
+        return;
       }
       this.later(300, scan);
     };
@@ -1258,6 +1295,23 @@ function footer() {
     svg("keys") + (host ? "Сворачивание в трей" : "Браузерный стенд");
   $("stop").innerHTML = svg("panic") + "Стоп всем <kbd>" + p.panic + "</kbd>";
 }
+function actionPicker(id) {
+  if (!app.observe || !window.sdAct || id === "hold") return "";
+  const choices =
+    id === "free"
+      ? [["letter", "Нажать букву"]]
+      : id === "border"
+        ? [
+            ["plus", "Плюс"],
+            ["minus", "Минус"],
+            ["offer", "Отправить сумму на экране"],
+          ]
+        : Array.from({ length: 6 }, (_, i) => [
+            String(i + 1),
+            "Отсек " + (i + 1),
+          ]);
+  return `<label class="picker">Действие по бинду<select><option value="">Только наблюдать</option>${choices.map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`;
+}
 function card(id) {
   const c = catalog[id];
   return `<article id="${id}"><div class="head">
@@ -1266,7 +1320,7 @@ function card(id) {
  <input aria-label="Включить ${c.name}" class="switch" type="checkbox" ${p[id].enabled ? "checked" : ""}>
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
  <div class="drawer"><div><div class="inputs">${fields(id)}<label>Уведомления<input data-option="${id}" class="switch" type="checkbox" name="notify" ${p[id].notify ? "checked" : ""}></label></div></div></div>
- <div class="scene" hidden></div></article>`;
+ ${actionPicker(id)}<div class="scene" hidden></div></article>`;
 }
 function select(role) {
   if (!role) {
@@ -1297,7 +1351,7 @@ function select(role) {
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "Только просмотр · Включите функцию и нажмите бинд в активном окне Roblox. Повторный бинд остановит поиск. Для удержания нет образца.";
+          "Выберите действие и включите функцию. Один бинд в Roblox отправляет один клик или одну букву. Повторное нажатие до отправки отменяет ввод. Лимит симулятора не действует на сумму в игре.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;
@@ -1310,6 +1364,15 @@ function select(role) {
   for (const id of list) {
     const el = $(id),
       m = app.mods[id];
+    const picker = el.querySelector("select");
+    if (picker)
+      picker.onchange = () => {
+        if (active(m)) m.finish("Stopped");
+        m.action = picker.value;
+        const enabled = Object.values(app.mods).some((x) => x.action);
+        document.querySelector(".test").innerHTML =
+          "<i></i>" + (enabled ? "Ввод Roblox" : "Наблюдение");
+      };
     el.querySelector(".head").onclick = (e) => {
       if (e.target.closest(".bind,input")) return;
       el.querySelector(".summary").setAttribute(
@@ -1427,6 +1490,7 @@ async function init() {
   }
   p = settings(raw);
   app = new Engine(p, clock, render, hud);
+  app.act = window.sdAct;
   $("roles").innerHTML = Object.entries(roles)
     .map(
       ([id, title]) =>

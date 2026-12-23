@@ -102,6 +102,12 @@ func proc(h, msg, w, l, id, ref uintptr) uintptr {
 		}
 	case 0x312:
 		if key, ok := registered[w]; ok {
+			armed.window = 0
+			if w != 101 {
+				armed.key = key
+				armed.window = call("GetForegroundWindow")
+				armed.until = time.Now().Add(7 * time.Second)
+			}
 			view.Eval(fmt.Sprintf("window.hot(%q)", key))
 		}
 		return 0
@@ -209,6 +215,7 @@ func run(setup func()) {
 	view.Bind("sdKeys", keys)
 	view.Bind("sdHud", display)
 	view.Bind("sdObserve", observe)
+	view.Bind("sdAct", act)
 	if setup != nil {
 		setup()
 	}

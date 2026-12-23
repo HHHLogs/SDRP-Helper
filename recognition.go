@@ -129,8 +129,12 @@ func (l layout) offer() string {
 	return "Предложение суммы"
 }
 func recognize(f frame, id string) string {
+	_, state := locate(f, id)
+	return state
+}
+func locate(f frame, id string) (layout, string) {
 	if f.w < 480 || f.h < 270 {
-		return ""
+		return layout{}, ""
 	}
 	base := math.Min(float64(f.w)/1920, float64(f.h)/1080)
 	// Game UI may scale separately from resolution. Search near the menu's
@@ -153,7 +157,7 @@ func recognize(f frame, id string) string {
 			y -= 160 * s
 			detect = layout.vehicle
 		default:
-			return ""
+			return layout{}, ""
 		}
 		for dy := 0; dy <= 36; dy += 2 {
 			for dx := 0; dx <= 16; dx += 2 {
@@ -163,11 +167,11 @@ func recognize(f frame, id string) string {
 					}
 					l := layout{f, x + float64(sign.X*dx)*s, y + float64(sign.Y*dy)*s, s}
 					if state := detect(l); state != "" {
-						return state
+						return l, state
 					}
 				}
 			}
 		}
 	}
-	return ""
+	return layout{}, ""
 }
