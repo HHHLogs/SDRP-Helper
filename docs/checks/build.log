@@ -1,12 +1,36 @@
+all modules verified
+=== RUN   TestAmount
+--- PASS: TestAmount (0.22s)
+=== RUN   TestNegotiation
+--- PASS: TestNegotiation (0.00s)
+=== RUN   TestNegotiationNoBlindRetries
+--- PASS: TestNegotiationNoBlindRetries (0.00s)
 === RUN   TestPage
---- PASS: TestPage (0.00s)
+--- PASS: TestPage (0.01s)
 === RUN   TestSave
 --- PASS: TestSave (0.00s)
 === RUN   TestCodes
 --- PASS: TestCodes (0.00s)
 === RUN   TestReferences
---- PASS: TestReferences (1.17s)
+--- PASS: TestReferences (1.31s)
 === RUN   TestIndependentScale
---- PASS: TestIndependentScale (0.16s)
+--- PASS: TestIndependentScale (0.28s)
+=== RUN   TestBorderShift
+--- PASS: TestBorderShift (0.09s)
+=== RUN   TestTrunkReference
+    trunk_test.go:34: 1920 13.429455ms {{754 446} 80} true {0 [1 1 1 1 1 1 1] [{754 446} {834 446} {914 446} {994 446} {794 526} {874 526} {954 526}] 0 false false {0 0}}
+    trunk_test.go:34: 1600 4.575909ms {{630 372} 66} true {0 [1 1 1 1 1 1 1] [{630 372} {696 372} {762 372} {828 372} {663 438} {729 438} {795 438}] 0 false false {0 0}}
+    trunk_test.go:34: 1280 8.425846ms {{506 298} 52} true {0 [1 1 1 1 1 1 1] [{506 298} {558 298} {610 298} {662 298} {532 350} {584 350} {636 350}] 0 false false {0 0}}
+--- PASS: TestTrunkReference (0.17s)
+=== RUN   TestRecording
+--- PASS: TestRecording (0.07s)
+=== RUN   TestWheel
+--- PASS: TestWheel (0.03s)
+=== RUN   TestHood
+--- PASS: TestHood (0.09s)
+=== RUN   TestOnlyOtherItemLeft
+--- PASS: TestOnlyOtherItemLeft (0.01s)
+=== RUN   TestVariableProgress
+--- PASS: TestVariableProgress (0.00s)
 PASS
-ok  	sdrp	1.340s
+ok  	sdrp	2.298s

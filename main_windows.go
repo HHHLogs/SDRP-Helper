@@ -102,6 +102,8 @@ func proc(h, msg, w, l, id, ref uintptr) uintptr {
 		}
 	case 0x312:
 		if key, ok := registered[w]; ok {
+			trunkRun = nil
+			deal = nil
 			armed.window = 0
 			if w != 101 {
 				armed.key = key
@@ -216,6 +218,8 @@ func run(setup func()) {
 	view.Bind("sdHud", display)
 	view.Bind("sdObserve", observe)
 	view.Bind("sdAct", act)
+	view.Bind("sdTrunk", trunkTick)
+	view.Bind("sdBorder", borderTick)
 	if setup != nil {
 		setup()
 	}

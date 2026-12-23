@@ -128,3 +128,26 @@ func TestIndependentScale(t *testing.T) {
 		}
 	}
 }
+
+func TestBorderShift(t *testing.T) {
+	files, _ := filepath.Glob("RobloxPlayerBeta_GTT*")
+	original := still(t, files[0])
+	// Displace the whole panel beyond the legacy centre scan and obscure
+	// the licence. The controls themselves remain visible.
+	shifted := frame{make([]byte, len(original.pixels)), 1920, 1080}
+	for y := 658; y < 735; y++ {
+		from := 4 * (1920*y + 760)
+		to := 4 * (1920*(y+90) + 890)
+		copy(shifted.pixels[to:to+1600], original.pixels[from:from+1600])
+	}
+	l, state := locate(shifted, "border")
+	if state == "" {
+		t.Fatal("no controls")
+	}
+	for op, want := range map[string]image.Point{"plus": {1104, 778}, "minus": {936, 779}, "offer": {1197, 779}} {
+		got, ok := resolve(l, "border", op)
+		if !ok || !got.point.Sub(want).In(image.Rect(-12, -12, 13, 13)) {
+			t.Errorf("%s %v, want %v", op, got, want)
+		}
+	}
+}

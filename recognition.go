@@ -173,5 +173,8 @@ func locate(f frame, id string) (layout, string) {
 			}
 		}
 	}
+	if id == "border" {
+		return f.findOffer()
+	}
 	return layout{}, ""
 }

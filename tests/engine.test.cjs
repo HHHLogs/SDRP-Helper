@@ -143,18 +143,18 @@ test("cargo waits on progress, ignores other slots, consumes one per completion"
   advance(990);
   assert.equal(d.queue[0], 1);
   assert.equal(d.stock, 7);
-  advance(9000);
+  advance(15000);
   assert.equal(m.state, "Completed");
-  assert.equal(d.stock, 2);
+  assert.equal(d.stock, 1);
   assert(d.slots.every((x) => x === 100));
 });
 test("empty inventory and prefilled slots", () => {
   const { m, press, advance } = setup("cargo", { stock: 1, full: 2 });
   press();
   advance(5000);
-  assert.equal(m.note, "Инвентарь пуст");
-  assert.deepEqual(m.data.slots, [100, 100, 100, 0, 0, 0]);
-  m.cfg.full = 6;
+  assert.equal(m.note, "Коробки закончились");
+  assert.deepEqual(m.data.slots, [100, 100, 100, 0, 0, 0, 0]);
+  m.cfg.full = 7;
   press();
   assert.equal(m.state, "Completed");
   m.cfg.full = 0;
@@ -287,5 +287,55 @@ test("missing menu or focus loss does not launch a delayed action", async () => 
     advance(5000);
     assert.equal(m.state, "Stopped");
     assert.equal(calls, 0);
+  }
+});
+test("trunk queue stops polling on repeat and ignores late result", async () => {
+  const { engine, m, press, jobs } = setup("cargo");
+  let done;
+  const args = [];
+  engine.observe = async () => {
+    throw Error("not a single click");
+  };
+  engine.trunk = (...a) => {
+    args.push(a);
+    if (a[0]) return new Promise((r) => (done = r));
+  };
+  m.action = "trunk";
+  press();
+  press();
+  done({ State: "Слот заполнен" });
+  await Promise.resolve();
+  assert.deepEqual(args, [
+    ["F8", 450, true],
+    ["", 0, false],
+  ]);
+  assert.equal(m.state, "Stopped");
+  assert.equal(jobs.size, 0);
+});
+test("border verifies a changed amount and never repeats an unconfirmed click", async () => {
+  for (const changed of [true, false]) {
+    const { engine, m, press, jobs, advance } = setup("border");
+    let calls = 0;
+    engine.observe = async () => ({
+      Window: 42,
+      State: "Меню",
+      Digits: (changed ? "1" : "0").repeat(100),
+    });
+    engine.act = async () => {
+      calls++;
+      return { State: "Клик", Digits: "0".repeat(100) };
+    };
+    m.action = "plus";
+    press();
+    await Promise.resolve();
+    advance(450);
+    await Promise.resolve();
+    for (let i = 0; i < 7; i++) {
+      advance(250);
+      await Promise.resolve();
+    }
+    assert.equal(calls, 1);
+    assert.equal(m.state, changed ? "Completed" : "Stopped");
+    assert.equal(jobs.size, 0);
   }
 });

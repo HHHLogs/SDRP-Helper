@@ -145,6 +145,19 @@ async function run() {
         window.sent = args;
         return { State: "Нажата E" };
       };
+      window.sdBorder = async (key, delay, budget, start) => {
+        if (!key) return {};
+        window.limit = budget;
+        return start
+          ? { State: "Проверяю сумму" }
+          : { Done: true, State: "Меню закрыто" };
+      };
+      window.sdTrunk = async (key, delay, start) => {
+        if (!key) return {};
+        return start
+          ? { State: "Жду загрузку" }
+          : { Error: "Коробки закончились" };
+      };
       window.sdObserve = async (id, w) =>
         w
           ? { Error: "Фокус Roblox потерян" }
@@ -197,7 +210,10 @@ async function run() {
     await status("free", "Standby");
     await page.evaluate(() => window.hot("F6"));
     await status("free", "Running");
-    assert.equal(await page.textContent("#free .status"), "Активная клавиша");
+    assert.equal(
+      await page.textContent("#free .status"),
+      "Просмотр · без ввода",
+    );
     await status("free", "Stopped");
     assert.equal(
       await page.textContent("#free .status"),
@@ -212,6 +228,21 @@ async function run() {
       "letter",
       "F6",
     ]);
+    await click("#mode");
+    await click("#live");
+    assert.equal(await page.inputValue("#cargo select"), "trunk");
+    assert.equal(await page.inputValue("#border select"), "auto");
+    await click("#border .head input");
+    await page.evaluate(() => window.hot("F7"));
+    await status("border", "Completed");
+    assert.equal(await page.evaluate(() => window.limit), 500);
+    await click("#cargo .head input");
+    await page.evaluate(() => window.hot("F8"));
+    await status("cargo", "Stopped");
+    assert.equal(
+      await page.textContent("#cargo .status"),
+      "Коробки закончились",
+    );
     await click("#mode");
     await status("free", "Standby");
     assert.deepEqual(errors, []);

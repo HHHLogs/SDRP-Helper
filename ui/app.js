@@ -223,7 +223,11 @@ const titles = {
 };
 function fields(id) {
   return Object.keys(p[id])
-    .filter((key) => limits[key])
+    .filter(
+      (key) =>
+        limits[key] &&
+        (!app.observe || !["target", "stock", "full", "seconds"].includes(key)),
+    )
     .map(
       (key) =>
         `<label>${titles[key]}<input type="number" min="${limits[key][0]}" max="${limits[key][1]}" data-option="${id}" name="${key}" value="${p[id][key]}"></label>`,
@@ -272,12 +276,16 @@ function actionPicker(id) {
         ? [
             ["plus", "Плюс"],
             ["minus", "Минус"],
-            ["offer", "Отправить сумму на экране"],
+            ["offer", "Разово · сумма на экране без лимита"],
           ]
         : Array.from({ length: 6 }, (_, i) => [
             String(i + 1),
             "Отсек " + (i + 1),
           ]);
+  if (id === "border" && window.sdBorder)
+    choices.unshift(["auto", "Автоподбор до лимита"]);
+  if (id === "cargo" && window.sdTrunk)
+    choices.unshift(["trunk", "Заполнять · El Diablo Box"]);
   return `<label class="picker">Действие по бинду<select><option value="">Только наблюдать</option>${choices.map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`;
 }
 function card(id) {
@@ -290,7 +298,7 @@ function card(id) {
  <div class="drawer"><div><div class="inputs">${fields(id)}<label>Уведомления<input data-option="${id}" class="switch" type="checkbox" name="notify" ${p[id].notify ? "checked" : ""}></label></div></div></div>
  ${actionPicker(id)}<div class="scene" hidden></div></article>`;
 }
-function select(role) {
+function select(role, live = false) {
   if (!role) {
     app.observe = null;
     document.querySelector(".test").innerHTML = "<i></i>Тестовый режим";
@@ -312,14 +320,12 @@ function select(role) {
     const btn = document.createElement("button");
     btn.id = "mode";
     const refresh = () => {
-      btn.textContent = app.observe
-        ? "Перейти к симулятору"
-        : "Наблюдать за Roblox";
+      btn.textContent = app.observe ? "Перейти к симулятору" : "Наблюдение";
       document.querySelector(".test").innerHTML =
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "Выберите действие и включите функцию. Один бинд в Roblox отправляет один клик или одну букву. Повторное нажатие до отправки отменяет ввод. Лимит симулятора не действует на сумму в игре.";
+          "Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте отсек. Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;
@@ -327,6 +333,17 @@ function select(role) {
     };
     refresh();
     $("back").before(btn);
+    if (!app.observe && role === "civil" && window.sdTrunk) {
+      const enter = document.createElement("button");
+      enter.id = "live";
+      enter.className = "accent";
+      enter.textContent = "Ввод Roblox";
+      enter.onclick = () => {
+        app.observe = window.sdObserve;
+        select(role, true);
+      };
+      btn.before(enter);
+    }
   }
   $("back").onclick = () => select(null);
   for (const id of list) {
@@ -341,6 +358,10 @@ function select(role) {
         document.querySelector(".test").innerHTML =
           "<i></i>" + (enabled ? "Ввод Roblox" : "Наблюдение");
       };
+    if (live && picker) {
+      picker.value = { cargo: "trunk", free: "letter", border: "auto" }[id];
+      picker.onchange();
+    }
     el.querySelector(".head").onclick = (e) => {
       if (e.target.closest(".bind,input")) return;
       el.querySelector(".summary").setAttribute(
@@ -401,9 +422,9 @@ const scenes = {
     return `<div class="npc"><div class="license"><i>California</i> DRIVER LICENSE<hr>CLASS C　 /　 SAN DIEGO<br>ROLEPLAY　•　TEST</div><b>${d.reply}</b><div class="offer"><button data-do="minus">−</button><strong>$${d.amount}</strong><button data-do="plus">+</button><button class="accent" data-do="offer">Предложить</button></div></div>`;
   },
   cargo({ data: d }) {
-    return `<div class="inventory"><b>Инвентарь · ${d.stock}</b><p>${d.queue.length ? "Отсек " + (d.queue[0] + 1) + " из 6" : "Очередь пуста"}</p>
+    return `<div class="inventory"><b>El Diablo Box · ${d.stock}</b><p>${d.queue.length ? "Слот " + (d.queue[0] + 1) + " из 7" : "Очередь пуста"}</p>
  <button data-do="pause">${d.paused ? "Продолжить" : "Пауза"}</button> <button data-do="fail">Сбой</button></div>
- <div class="game vehicle"><b>Скрытые отсеки</b><div class="map"><div class="car"><span></span></div>${d.slots.map((v, i) => `<span class="dot ${v === 100 ? "done" : i === d.queue[0] ? "next" : ""}">${v === 100 ? "✓" : i + 1}</span>`).join("")}</div><div class="bar"><div style="width:${d.slots[d.queue[0]] ?? 100}%"></div></div></div>`;
+ <div class="game vehicle"><b>Багажник</b><div class="map">${d.slots.map((v, i) => `<span class="dot ${v === 100 ? "done" : i === d.queue[0] ? "next" : ""}">${v === 100 ? "✓" : i + 1}</span>`).join("")}</div><div class="bar"><div style="width:${d.slots[d.queue[0]] ?? 100}%"></div></div></div>`;
   },
 };
 function render(m) {
@@ -459,6 +480,8 @@ async function init() {
   p = settings(raw);
   app = new Engine(p, clock, render, hud);
   app.act = window.sdAct;
+  app.trunk = window.sdTrunk;
+  app.border = window.sdBorder;
   $("roles").innerHTML = Object.entries(roles)
     .map(
       ([id, title]) =>

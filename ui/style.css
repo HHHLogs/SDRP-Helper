@@ -519,59 +519,20 @@ time {
   width: 276px;
 }
 .map {
-  position: relative;
-  height: 135px;
-  margin: 10px auto;
-}
-.car {
-  position: absolute;
-  inset: 27% 17%;
-  border-radius: 8px 28px 28px 8px;
-  background: linear-gradient(
-    90deg,
-    #333 28%,
-    #bbb 28% 62%,
-    #252631 62% 77%,
-    #aaa 77%
-  );
-  border: 5px solid #bbb;
-  box-shadow: 0 0 0 2px black;
-}
-.car span {
-  position: absolute;
-  inset: 6px 45% 6px 33%;
-  background: repeating-linear-gradient(0deg, #ddd, #888 3px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0;
 }
 .dot {
-  position: absolute;
   display: grid;
   place-items: center;
-  border: 2px solid #555;
-  background: #111;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-}
-.dot:nth-child(2) {
-  top: 40%;
-}
-.dot:nth-child(3) {
-  left: 22%;
-}
-.dot:nth-child(4) {
-  right: 22%;
-}
-.dot:nth-child(5) {
-  right: 0;
-  top: 40%;
-}
-.dot:nth-child(6) {
-  right: 22%;
-  bottom: 0;
-}
-.dot:nth-child(7) {
-  left: 22%;
-  bottom: 0;
+  background: #26262d;
+  width: 52px;
+  height: 52px;
+  border: 2px solid #444;
+  border-radius: 9px;
 }
 .next {
   border-color: #ffc23e;
@@ -662,4 +623,11 @@ canvas {
   color: white;
   border: 1px solid var(--border);
   font: inherit;
+}
+#desk > .line {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#desk > .line h2 {
+  margin-right: auto;
 }

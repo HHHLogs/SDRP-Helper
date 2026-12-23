@@ -1,4 +1,4 @@
-// All actions target local simulation models. The clock is injected by the host.
+// Simulation and opt-in Windows sessions share an injected clock.
 const roles = { civil: "Гражданский", police: "Полицейский" };
 const catalog = {
   free: {
@@ -52,7 +52,7 @@ const limits = {
   budget: [0, 10000, 500],
   target: [0, 10000, 300],
   stock: [0, 100, 8],
-  full: [0, 6, 0],
+  full: [0, 7, 0],
   seconds: [1, 60, 12],
   duration: [1, 10, 3],
   size: [75, 150, 100],
@@ -143,6 +143,14 @@ class Session {
     this.open = false;
   }
   cancel() {
+    if (this.bargaining) {
+      this.bargaining = false;
+      this.app.border("", 0, 0, false);
+    }
+    if (this.loading) {
+      this.loading = false;
+      this.app.trunk("", 0, false);
+    }
     this.token = Symbol();
     for (const job of this.jobs) this.app.clock.clear(job);
     this.jobs.clear();
@@ -174,12 +182,82 @@ class Session {
     if (active(this)) this.finish("Stopped", "Окно закрыто");
     else this.app.render(this);
   }
+  async negotiate(start = true) {
+    if (start) {
+      this.bargaining = true;
+      this.update("Waiting", "Проверяю лимит", true);
+    }
+    const token = this.token;
+    let r;
+    try {
+      r = await this.app.border(
+        this.cfg.bind,
+        this.cfg.delay,
+        this.cfg.budget,
+        start,
+      );
+    } catch {
+      r = { Error: "Ошибка переговоров" };
+    }
+    if (token !== this.token || !active(this)) return;
+    if (r.Error || r.Done)
+      return this.finish(r.Error ? "Stopped" : "Completed", r.Error || r.State);
+    if (r.State !== this.note && r.State !== "Ожидание")
+      this.update("Waiting", r.State, true);
+    this.later(180, () => this.negotiate(false));
+  }
+  async loadTrunk(start = true) {
+    if (start) {
+      this.loading = true;
+      this.update("Waiting", "Поиск багажника", true);
+    }
+    const token = this.token;
+    let r;
+    try {
+      r = await this.app.trunk(this.cfg.bind, this.cfg.delay, start);
+    } catch {
+      r = { Error: "Ошибка загрузки" };
+    }
+    if (token !== this.token || !active(this)) return;
+    if (r.Error || r.Done)
+      return this.finish(r.Done ? "Completed" : "Stopped", r.Error || r.State);
+    if (r.State !== this.note) this.update("Waiting", r.State, true);
+    this.later(250, () => this.loadTrunk(false));
+  }
+  async checkBorder(token, windowID, action, before, tries = 0) {
+    let r;
+    try {
+      r = await this.app.observe("border", windowID);
+    } catch {
+      r = { Error: "Ошибка проверки" };
+    }
+    if (token !== this.token || !active(this)) return;
+    if (r.Error) return this.finish("Stopped", r.Error);
+
+    if (!r.State) return this.finish("Stopped", "Меню закрылось");
+    if (action !== "offer" && r.Digits) {
+      let diff = 0;
+      for (let i = 0; i < before.length; i++)
+        if (before[i] !== r.Digits[i]) diff++;
+      if (diff > 40) return this.finish("Completed", "Сумма изменилась");
+    }
+    if (tries >= (action === "offer" ? 31 : 5))
+      return this.finish(
+        "Stopped",
+        action === "offer" ? "Нет подтверждения ответа" : "Сумма не изменилась",
+      );
+    this.later(250, () =>
+      this.checkBorder(token, windowID, action, before, tries + 1),
+    );
+  }
   watch() {
     this.cancel();
     this.open = false;
     this.data = null;
     if (this.id === "hold")
       return this.finish("Error", "Нет образца удержания");
+    if (this.id === "border" && this.action === "auto") return this.negotiate();
+    if (this.id === "cargo" && this.action === "trunk") return this.loadTrunk();
     let windowID = 0,
       seen = "";
     const token = this.token;
@@ -202,11 +280,12 @@ class Session {
             : "Error",
           result.Error,
         );
+
       windowID = result.Window;
       if (seen && !result.State) return this.finish("Stopped", "Меню исчезло");
       if (result.State !== seen) {
         seen = result.State;
-        this.update("Running", seen, true);
+        this.update("Running", action ? seen : "Просмотр · без ввода", true);
       }
       if (action) {
         if (!seen) return this.finish("Stopped", "Меню не открыто");
@@ -220,6 +299,13 @@ class Session {
             response = { Error: "Ошибка ввода" };
           }
           if (token !== this.token || !active(this)) return;
+          if (!response.Error && this.id === "border" && response.Digits) {
+            this.update("Waiting", "Проверяю результат");
+            this.later(250, () =>
+              this.checkBorder(token, windowID, action, response.Digits),
+            );
+            return;
+          }
           this.finish(
             response.Error ? "Stopped" : "Completed",
             response.Error || response.State,
@@ -306,7 +392,7 @@ function cargo(m) {
   const d = m.data,
     o = m.options;
   d.stock = o.stock;
-  d.slots = Array.from({ length: 6 }, (_, i) => (i < o.full ? 100 : 0));
+  d.slots = Array.from({ length: 7 }, (_, i) => (i < o.full ? 100 : 0));
   d.queue = d.slots.flatMap((p, i) => (p < 100 ? [i] : []));
   d.paused = false;
   d.progress = (slot, value) => {
@@ -323,22 +409,24 @@ function cargo(m) {
   function pulse() {
     const i = d.queue[0];
     d.progress(i, d.slots[i] + 10);
-    if (m.state === "Waiting" && !d.paused) m.later(110, pulse);
+    if (m.state === "Waiting" && !d.paused)
+      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0]], pulse);
   }
   d.pause = () => {
     if (m.state !== "Waiting") return;
     d.paused = !d.paused;
     m.cancel();
-    if (!d.paused) m.later(110, pulse);
+    if (!d.paused)
+      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0]], pulse);
     m.update("Waiting");
   };
   function next() {
-    if (!d.queue.length) return m.finish("Completed", "Все отсеки заполнены");
-    if (!d.stock) return m.finish("Stopped", "Инвентарь пуст");
+    if (!d.queue.length) return m.finish("Completed", "Все слоты заполнены");
+    if (!d.stock) return m.finish("Stopped", "Коробки закончились");
     m.update("Running");
     m.later(o.delay, () => {
       m.update("Waiting");
-      m.later(110, pulse);
+      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0]], pulse);
     });
   }
   next();

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"image"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -33,6 +35,8 @@ type observation struct {
 	Window uintptr
 	State  string
 	Error  string
+	Done   bool
+	Digits string
 }
 
 func observe(id string, previous uintptr) observation {
@@ -89,7 +93,17 @@ func captureMenu(id string, previous uintptr, action string) observation {
 		for x := 0; x < w; x += 32 {
 			r, g, b := f.color(x, y)
 			if r+g+b > 24 {
+				if id == "trunk" {
+					return trunkFrame(h, f, rect)
+				}
+				if id == "negotiate" {
+					return borderFrame(h, f, rect)
+				}
 				l, state := locate(f, id)
+				digits := ""
+				if id == "border" && state != "" {
+					digits = l.digitMask()
+				}
 				if action != "" {
 					if state == "" {
 						return observation{Error: "Меню исчезло"}
@@ -107,9 +121,82 @@ func captureMenu(id string, previous uintptr, action string) observation {
 						state = "Нажата " + string(t.key)
 					}
 				}
-				return observation{Window: h, State: state}
+				return observation{Window: h, State: state, Digits: digits}
 			}
 		}
 	}
 	return observation{Error: "Пустой кадр Roblox"}
+}
+
+// The native queue owns all coordinates. The renderer may only request a
+// fresh frame for a queue armed by a physical hotkey in the same window.
+var trunkRun *loading
+var trunkHWND uintptr
+
+func trunkTick(key string, delay int, start bool) observation {
+	if key == "" {
+		trunkRun = nil
+		return observation{}
+	}
+	if start {
+		if armed.key != key || armed.window == 0 || time.Now().After(armed.until) {
+			return observation{Error: "Повторите бинд"}
+		}
+		trunkHWND = armed.window
+		armed.window = 0
+		trunkRun = &loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}
+	}
+	if trunkRun == nil {
+		return observation{Error: "Загрузка остановлена"}
+	}
+	r := captureMenu("trunk", trunkHWND, "")
+	if r.Error != "" || r.Done {
+		trunkRun = nil
+	}
+	return r
+}
+func trunkFrame(h uintptr, f frame, rect [4]int32) observation {
+	q := trunkRun
+	if q == nil {
+		return observation{Error: "Загрузка остановлена"}
+	}
+	menu, state := locate(f, "cargo")
+	if q.menu == "" {
+		q.menu = state
+		switch state {
+		case "Выбран отсек 1":
+			q.size = 7
+		case "Выбран отсек 4":
+			q.size = 3
+		case "Выбран отсек 2", "Выбран отсек 3", "Выбран отсек 5", "Выбран отсек 6":
+			q.size = 1
+		default:
+			return observation{Error: "Откройте отсек"}
+		}
+	} else if state != q.menu {
+		return observation{Error: "Отсек закрыт или сменился"}
+	}
+	if q.grid.pitch == 0 {
+		var ok bool
+		if q.size == 7 {
+			q.grid, ok = f.findGrid(menu.s)
+		} else {
+			q.grid, ok = f.smallGrid(menu.s, q.size)
+		}
+		if !ok {
+			return observation{Error: "Не вижу ячейки"}
+		}
+	}
+	v := f.readPanel(q.grid, q.size)
+	d := q.step(v, time.Now())
+	if d.failed {
+		return observation{Error: d.status}
+	}
+	if d.click != (image.Point{}) {
+		var latest [4]int32
+		if call("GetClientRect", h, uintptr(unsafe.Pointer(&latest))) == 0 || latest != rect || !sendTarget(h, target{point: d.click}) {
+			return observation{Error: "Клик не отправлен"}
+		}
+	}
+	return observation{Window: h, State: d.status, Done: d.done}
 }

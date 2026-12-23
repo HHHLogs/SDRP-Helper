@@ -5,7 +5,7 @@ import (
 	"unsafe"
 )
 
-// A physical registered hotkey grants one short-lived input attempt.
+// A physical hotkey can start one action or one bounded trunk queue.
 var armed struct {
 	key    string
 	window uintptr
@@ -49,14 +49,20 @@ func sendTarget(h uintptr, t target) bool {
 			return false
 		}
 		packed := uintptr(uint32(p.X)) | uintptr(uint32(p.Y))<<32
-		if call("WindowFromPoint", packed) != h || call("GetForegroundWindow") != h {
+		onPlayer := func() bool {
+			hit := call("WindowFromPoint", packed)
+			return hit == h || call("IsChild", h, hit) != 0
+		}
+		if !onPlayer() || call("GetForegroundWindow") != h {
 			return false
 		}
 		if call("SetCursorPos", uintptr(p.X), uintptr(p.Y)) == 0 {
 			return false
 		}
+		// Allow Roblox to receive the hover before the down event.
+		time.Sleep(65 * time.Millisecond)
 		var actual point
-		if call("GetCursorPos", uintptr(unsafe.Pointer(&actual))) == 0 || actual != p || call("WindowFromPoint", packed) != h {
+		if call("GetCursorPos", uintptr(unsafe.Pointer(&actual))) == 0 || actual.X-p.X > 2 || p.X-actual.X > 2 || actual.Y-p.Y > 2 || p.Y-actual.Y > 2 || !onPlayer() {
 			return false
 		}
 		events[0].Payload[12] = 2 // MOUSEEVENTF_LEFTDOWN
@@ -65,9 +71,14 @@ func sendTarget(h uintptr, t target) bool {
 	if call("GetForegroundWindow") != h {
 		return false
 	}
-	n := call("SendInput", 2, uintptr(unsafe.Pointer(&events[0])), unsafe.Sizeof(events[0]))
-	if n == 1 {
-		call("SendInput", 1, uintptr(unsafe.Pointer(&events[1])), unsafe.Sizeof(events[1]))
+	// A press and release in the same frame can be invisible to games
+	// polling button state. Always send the release, even after focus loss.
+	emit := func(i int) bool {
+		return call("SendInput", 1, uintptr(unsafe.Pointer(&events[i])), unsafe.Sizeof(events[0])) == 1
 	}
-	return n == 2
+	if !emit(0) {
+		return false
+	}
+	time.Sleep(80 * time.Millisecond)
+	return emit(1) || emit(1)
 }
