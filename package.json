@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/engine.test.cjs",
+    "test:ui": "node tests/ui.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "prettier": "3.8.3"
+  }
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>San Diego Helper</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<header><img src="icon.svg" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.0</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="prefs" aria-label="Настройки"></button></header>
+<main>
+<section id="choose">
+<div class="eyebrow">SAN DIEGO ROLEPLAY</div>
+<h1>Выберите роль</h1>
+<div id="roles"></div>
+</section>
+<section id="desk" hidden></section>
+</main>
+<footer><span id="info"></span><span class="grow"></span><button id="stop"></button></footer>
+<dialog id="modal"></dialog>
+<div id="hud"></div><div role="alert" id="warning" hidden></div>
+<script src="engine.js"></script><script src="app.js"></script>
+</body></html>

@@ -1,0 +1,9 @@
+all modules verified
+=== RUN   TestPage
+--- PASS: TestPage (0.00s)
+=== RUN   TestSave
+--- PASS: TestSave (0.01s)
+=== RUN   TestCodes
+--- PASS: TestCodes (0.00s)
+PASS
+ok  	sdrp	0.021s

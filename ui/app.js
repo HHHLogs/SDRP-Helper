@@ -1,0 +1,425 @@
+const paths = {
+  prefs:
+    "M10 2h4l1 3 2 .9 3-.6 2 3.5-2 2.3v2l2 2.3-2 3.5-3-.6-2 1-1 3h-4l-1-3-2-1-3 .6-2-3.5 2-2.3v-2L2 8.8l2-3.5 3 .6L9 5Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0",
+  civil: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-4 8-4t8 4v2",
+  police: "M12 2 3 6v6q1 7 9 10 8-3 9-10V6ZM8 12l3 3 5-6",
+  free: "M9 15l6-6M12 6l2-2a5 5 0 0 1 7 7l-3 3M6 10l-3 3a5 5 0 0 0 7 7l2-2M4 3l2 3M18 18l2 3",
+  border:
+    "M2 5h20v14H2ZM14 10h5m-5 4h3M5 15q3-4 6 0M10 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  cargo: "M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14",
+  panic: "M8 2h8l6 6v8l-6 6H8l-6-6V8ZM9 9h6v6H9Z",
+  arrow: "M4 12h16m-6-6 6 6-6 6",
+  down: "M6 9l6 6 6-6",
+  close: "M6 6l12 12M6 18 18 6",
+  back: "M20 12H4m6-6-6 6 6 6",
+  keys: "M2 5h20v14H2ZM6 9h.1M10 9h.1M14 9h.1M18 9h.1M7 14h10",
+};
+paths.hold = paths.police;
+const svg = (id) =>
+  `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[id]}"/></svg>`;
+const $ = (id) => document.getElementById(id);
+const host = typeof window.sdLoad === "function";
+let p,
+  app,
+  capture = null,
+  seq = 0,
+  warningTimer,
+  hudTimer;
+const tasks = new Map();
+window.tick = (id) => {
+  const fn = tasks.get(id);
+  tasks.delete(id);
+  fn?.();
+};
+const clock = host
+  ? {
+      now: Date.now,
+      set(ms, fn) {
+        tasks.set(++seq, fn);
+        sdTimer(seq, ms);
+        return seq;
+      },
+      clear(id) {
+        tasks.delete(id);
+        sdTimer(id, 0);
+      },
+    }
+  : {
+      now: Date.now,
+      set: (ms, fn) => setTimeout(fn, ms),
+      clear: (id) => clearTimeout(id),
+    };
+const colors = {
+  Running: "#41e199",
+  Completed: "#41e199",
+  Waiting: "#ffca52",
+  Standby: "#ffca52",
+  Error: "#ff4557",
+  Stopped: "#ff4557",
+  Disabled: "#878996",
+};
+function warn(msg) {
+  clearTimeout(warningTimer);
+  $("warning").textContent = msg;
+  $("warning").hidden = false;
+  warningTimer = setTimeout(() => ($("warning").hidden = true), 4200);
+}
+function hud(id, note, state) {
+  const c = document.createElement("canvas"),
+    ctx = c.getContext("2d"),
+    s = p.hud.size / 100,
+    color = colors[state];
+  c.width = Math.round(284 * s);
+  c.height = Math.round(76 * s);
+  ctx.scale(s, s);
+  ctx.fillStyle = "#141419";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 284, 76, 16);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(16, 26);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.lineJoin = "round";
+  ctx.stroke(new Path2D(paths[id]));
+  ctx.restore();
+  ctx.fillStyle = "white";
+  ctx.font = 'bold 16px "Segoe UI", sans-serif';
+  ctx.fillText(catalog[id]?.name || "San Diego Helper", 54, 33);
+  ctx.fillStyle = color;
+  ctx.font = '14px "Segoe UI", sans-serif';
+  ctx.fillText(note, 54, 54, 212);
+  ctx.beginPath();
+  ctx.arc(263, 26, 4, 0, 7);
+  ctx.fill();
+  if (host)
+    return sdHud(
+      c.toDataURL().split(",")[1],
+      p.hud.duration * 1000,
+      p.hud.opacity,
+    );
+  $("hud").replaceChildren(c);
+  c.style.opacity = p.hud.opacity / 100;
+  clearTimeout(hudTimer);
+  hudTimer = setTimeout(() => {
+    c.style.opacity = 0;
+    c.style.translate = "-100%";
+    setTimeout(() => c.remove(), 240);
+  }, p.hud.duration * 1000);
+}
+function save() {
+  const data = JSON.stringify(p);
+  if (host) sdSave(data).catch(() => warn("Не удалось записать настройки"));
+  else
+    try {
+      localStorage.setItem("sd", data);
+    } catch {
+      warn("Хранилище недоступно");
+    }
+}
+function bindings() {
+  return [
+    p.panic,
+    ...ids
+      .filter((id) => catalog[id].role === app.role && p[id].enabled)
+      .map((id) => p[id].bind),
+  ];
+}
+function register() {
+  if (host) return sdKeys(bindings());
+  return Promise.resolve("");
+}
+function sync() {
+  register().then((bad) => {
+    if (bad) warn("Сочетание занято в Windows: " + bad + " · Назначьте другое");
+  });
+}
+const bindButton = (id) =>
+  `<button class="bind" data-bind="${id}">${id === "panic" ? p.panic : p[id].bind}</button>`;
+function startCapture(btn) {
+  if (capture) {
+    capture.btn.textContent = capture.old;
+  }
+  capture = { btn, old: btn.textContent, id: btn.dataset.bind };
+  btn.textContent = "Нажмите клавиши…";
+  btn.focus();
+}
+function cancelCapture() {
+  if (capture) capture.btn.textContent = capture.old;
+  capture = null;
+}
+window.hot = (key) => {
+  if (capture) {
+    if (key === p.panic && Object.values(app.mods).some(active)) {
+      cancelCapture();
+      app.hotkey(key);
+    } else assign(key);
+    return;
+  }
+  app.hotkey(key);
+};
+async function assign(k) {
+  const { id, btn, old } = capture;
+  cancelCapture();
+  if (k === "Escape" || old === k) return;
+  if (!validKey(k))
+    return warn(
+      "Доступны A–Z, 0–9, F1–F11, Home, End, Insert и Pause с Ctrl, Alt, Shift",
+    );
+  if ([p.panic, ...ids.map((i) => p[i].bind)].includes(k))
+    return warn("Сочетание уже назначено");
+  const o = id === "panic" ? p : p[id],
+    field = id === "panic" ? "panic" : "bind";
+  o[field] = k;
+  if (host && (await sdKeys([k, ...bindings().filter((b) => b !== k)])) === k) {
+    o[field] = old;
+    sync();
+    return warn("Не удалось зарегистрировать сочетание");
+  }
+  btn.textContent = k;
+  sync();
+  save();
+  footer();
+}
+window.addEventListener("keydown", (e) => {
+  const k =
+    (e.ctrlKey ? "Ctrl+" : "") +
+    (e.altKey ? "Alt+" : "") +
+    (e.shiftKey ? "Shift+" : "") +
+    e.code.replace(/^(Key|Digit)/, "");
+  if (e.code === "F5" || (e.ctrlKey && e.code === "KeyR")) e.preventDefault();
+  if (capture) {
+    if (!host && k === p.panic && Object.values(app.mods).some(active)) {
+      e.preventDefault();
+      return window.hot(k);
+    }
+    e.preventDefault();
+    if (!e.repeat && !/^(Shift|Alt|Control|Meta)/.test(e.code)) assign(k);
+  } else if (!host && bindings().includes(k)) {
+    e.preventDefault();
+    if (!e.repeat) window.hot(k);
+  }
+});
+document.addEventListener("pointerdown", (e) => {
+  if (capture && !capture.btn.contains(e.target)) cancelCapture();
+});
+window.addEventListener("blur", cancelCapture);
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-bind]");
+  if (b) startCapture(b);
+});
+for (const ev of ["dragover", "drop"])
+  document.addEventListener(ev, (e) => e.preventDefault());
+const titles = {
+  delay: "Задержка, мс",
+  budget: "Лимит, $",
+  target: "Порог NPC, $",
+  stock: "Предметы",
+  full: "Уже заполнено",
+  seconds: "Таймер, с",
+  duration: "Время, с",
+  size: "Размер, %",
+  opacity: "Непрозрачность, %",
+};
+function fields(id) {
+  return Object.keys(p[id])
+    .filter((key) => limits[key])
+    .map(
+      (key) =>
+        `<label>${titles[key]}<input type="number" min="${limits[key][0]}" max="${limits[key][1]}" data-option="${id}" name="${key}" value="${p[id][key]}"></label>`,
+    )
+    .join("");
+}
+document.addEventListener("change", (e) => {
+  const t = e.target,
+    id = t.dataset.option;
+  if (!id) return;
+  if (t.type === "checkbox") p[id][t.name] = t.checked;
+  else {
+    const n = t.valueAsNumber;
+    t.value = p[id][t.name] = Number.isInteger(n)
+      ? Math.max(+t.min, Math.min(+t.max, n))
+      : p[id][t.name];
+  }
+  save();
+});
+function preferences() {
+  const modal = $("modal");
+  modal.innerHTML = `<button class="x" aria-label="Закрыть">${svg("close")}</button><h2>Настройки</h2>
+ <div class="line">Экстренная остановка ${bindButton("panic")}</div>
+ <h3>Уведомления HUD</h3><div class="inputs">${fields("hud")}</div>
+ <button class="accent" id="preview">Проверить HUD</button><p>Настройки сохраняются автоматически. Для назначения клавиш используйте латинские буквы, цифры или F1–F11.</p>`;
+  modal.querySelector(".x").onclick = () => modal.close();
+  modal.append($("warning"), $("hud"));
+  modal.onclose = () => {
+    cancelCapture();
+    document.body.append($("warning"), $("hud"));
+  };
+  $("preview").onclick = () => hud("free", "Запущено", "Running");
+  modal.showModal();
+}
+function footer() {
+  $("info").innerHTML =
+    svg("keys") + (host ? "Сворачивание в трей" : "Браузерный стенд");
+  $("stop").innerHTML = svg("panic") + "Стоп всем <kbd>" + p.panic + "</kbd>";
+}
+function card(id) {
+  const c = catalog[id];
+  return `<article id="${id}"><div class="head">
+ <button class="summary" aria-expanded="false"><span class="tile">${svg(id)}</span><span><b>${c.name}</b><small>${c.desc}</small></span></button>
+ <span class="status"></span>${bindButton(id)}
+ <input aria-label="Включить ${c.name}" class="switch" type="checkbox" ${p[id].enabled ? "checked" : ""}>
+ <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
+ <div class="drawer"><div><div class="inputs">${fields(id)}<label>Уведомления<input data-option="${id}" class="switch" type="checkbox" name="notify" ${p[id].notify ? "checked" : ""}></label></div></div></div>
+ <div class="scene" hidden></div></article>`;
+}
+function select(role) {
+  app.select(role);
+  sync();
+  $("choose").hidden = !!role;
+  $("desk").hidden = !role;
+  if (!role) {
+    $("desk").replaceChildren();
+    return;
+  }
+  const list = ids.filter((id) => catalog[id].role === role);
+  $("desk").innerHTML =
+    `<div class="line"><h2>${roles[role]}</h2><button id="back">${svg("back")}Сменить роль</button></div>
+ <p>Включите функцию и нажмите её горячую клавишу. Повторное нажатие остановит сценарий.</p>` +
+    list.map(card).join("");
+  $("back").onclick = () => select(null);
+  for (const id of list) {
+    const el = $(id),
+      m = app.mods[id];
+    el.querySelector(".head").onclick = (e) => {
+      if (e.target.closest(".bind,input")) return;
+      el.querySelector(".summary").setAttribute(
+        "aria-expanded",
+        el.classList.toggle("open"),
+      );
+    };
+    el.querySelector(".switch").onchange = (e) => {
+      if (active(m)) m.finish("Stopped");
+      m.cfg.enabled = e.target.checked;
+      m.reset();
+      render(m);
+      sync();
+      save();
+      if (m.cfg.enabled && m.cfg.notify)
+        hud(id, "Ожидание · " + m.cfg.bind, "Standby");
+    };
+    render(m);
+  }
+}
+async function choose(button) {
+  const role = button.id,
+    r = button.getBoundingClientRect(),
+    dx = innerWidth / 2 - r.left - r.width / 2;
+  $("roles").inert = true;
+  for (const other of $("roles").children)
+    if (other !== button)
+      other.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 175,
+        fill: "forwards",
+      });
+  const a = button.animate(
+    [
+      { transform: "none" },
+      { transform: `translateX(${dx}px)`, offset: 0.6 },
+      { transform: `translateX(${dx}px) scaleX(1.9)`, opacity: 0 },
+    ],
+    { duration: 470, easing: "ease-in-out" },
+  );
+  await a.finished;
+  select(role);
+  $("roles").inert = false;
+  for (const el of $("roles").children)
+    el.getAnimations().forEach((x) => x.cancel());
+}
+const scenes = {
+  keys({ data: d, id, state }) {
+    const run = active({ state });
+    return `<div class="game"><strong>${id === "free" ? "Break free" : "Удержание"}</strong><time>${(Math.max(0, Math.ceil((d.end - Date.now()) / 100)) / 10).toFixed(1)} с</time><div class="letters">${
+      d.letters
+        .slice(d.index, d.index + 4)
+        .map((k, i) => `<kbd class="${!i && run ? "current" : ""}">${k}</kbd>`)
+        .join("") || "Готово"
+    }</div>
+ <div class="line"><em>Вы · ${d.index}</em> <span>${id === "free" ? "Офицер" : "Гражданский"} · ${d.letters.length - d.index}</span></div><div class="bar"><div style="width:${(d.index / d.letters.length) * 100}%"></div></div></div>`;
+  },
+  border({ data: d }) {
+    return `<div class="npc"><div class="license"><i>California</i> DRIVER LICENSE<hr>CLASS C　 /　 SAN DIEGO<br>ROLEPLAY　•　TEST</div><b>${d.reply}</b><div class="offer"><button data-do="minus">−</button><strong>$${d.amount}</strong><button data-do="plus">+</button><button class="accent" data-do="offer">Предложить</button></div></div>`;
+  },
+  cargo({ data: d }) {
+    return `<div class="inventory"><b>Инвентарь · ${d.stock}</b><p>${d.queue.length ? "Отсек " + (d.queue[0] + 1) + " из 6" : "Очередь пуста"}</p>
+ <button data-do="pause">${d.paused ? "Продолжить" : "Пауза"}</button> <button data-do="fail">Сбой</button></div>
+ <div class="game vehicle"><b>Скрытые отсеки</b><div class="map"><div class="car"><span></span></div>${d.slots.map((v, i) => `<span class="dot ${v === 100 ? "done" : i === d.queue[0] ? "next" : ""}">${v === 100 ? "✓" : i + 1}</span>`).join("")}</div><div class="bar"><div style="width:${d.slots[d.queue[0]] ?? 100}%"></div></div></div>`;
+  },
+};
+function render(m) {
+  if (!m || !$(m.id)) return;
+  const el = $(m.id),
+    status = el.querySelector(".status"),
+    box = el.querySelector(".scene");
+  status.style.color = colors[m.state];
+  status.textContent = labels[m.state];
+  box.hidden = !m.open;
+  if (!m.open || !m.data) {
+    box.replaceChildren();
+    return;
+  }
+  const d = m.data,
+    id = m.id;
+  if (!Object.keys(d).length) return;
+  if (
+    id === "cargo" &&
+    m.state === "Waiting" &&
+    box.dataset.slot === String(d.queue[0]) &&
+    box.querySelector(".bar>div")
+  ) {
+    box.querySelector(".bar>div").style.width = d.slots[d.queue[0]] + "%";
+    box.querySelector("[data-do=pause]").textContent = d.paused
+      ? "Продолжить"
+      : "Пауза";
+    return;
+  }
+  box.dataset.slot = id === "cargo" && m.state === "Waiting" ? d.queue[0] : "";
+  const body = scenes[catalog[id].scene](m);
+  box.innerHTML = `<button class="x" aria-label="Закрыть окно">${svg("close")}</button>${body}<small>${m.note || labels[m.state]}</small>`;
+  for (const b of box.querySelectorAll("[data-do]"))
+    b.disabled =
+      id === "border" ? m.state !== "Running" : m.state !== "Waiting";
+  box.onclick = (e) => {
+    if (e.target.closest(".x")) return m.close();
+    const op = e.target.dataset.do;
+    if (!op || !active(m)) return;
+    if (op === "fail") d.progress(d.queue[0], NaN);
+    else if (op === "minus" || op === "plus")
+      d.adjust(op === "plus" ? 100 : -100);
+    else d[op]();
+  };
+}
+async function init() {
+  let raw;
+  try {
+    raw = JSON.parse(host ? await sdLoad() : localStorage.getItem("sd"));
+  } catch {
+    warn("Не удалось прочитать настройки");
+  }
+  p = settings(raw);
+  app = new Engine(p, clock, render, hud);
+  $("roles").innerHTML = Object.entries(roles)
+    .map(
+      ([id, title]) =>
+        `<button id="${id}" class="role"><div><span class="roleicon">${svg(id)}</span><b>${title}</b>${svg("arrow")}</div></button>`,
+    )
+    .join("");
+  for (const btn of $("roles").children) btn.onclick = () => choose(btn);
+  $("prefs").innerHTML = svg("prefs");
+  $("prefs").onclick = preferences;
+  $("stop").onclick = () => app.hotkey(p.panic);
+  footer();
+  sync();
+  window.dispatchEvent(new Event("sd-ready"));
+}
+init();

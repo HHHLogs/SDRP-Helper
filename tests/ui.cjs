@@ -1,0 +1,198 @@
+const { chromium } = require("playwright-core");
+const http = require("node:http");
+const { readFileSync } = require("node:fs");
+const assert = require("node:assert/strict");
+const { existsSync, mkdirSync } = require("node:fs");
+async function run() {
+  mkdirSync("dist", { recursive: true });
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME || "/usr/bin/chromium",
+    headless: true,
+  });
+  let server;
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1034, height: 750 },
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => {
+      console.log(e);
+      errors.push(e.message);
+    });
+    page.on("console", (m) => {
+      if (m.type() === "error") console.log(m.text());
+    });
+    page.setDefaultTimeout(5000);
+    const file = process.argv[2] || "ui/index.html";
+    assert(existsSync(file));
+    server = http.createServer((req, res) => {
+      const name = req.url.slice(1);
+      if (name === "") {
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        return res.end(readFileSync(file));
+      }
+      if (
+        ["app.js", "engine.js", "style.css", "roles.webp", "icon.svg"].includes(
+          name,
+        )
+      ) {
+        res.setHeader(
+          "Content-Type",
+          {
+            js: "text/javascript",
+            css: "text/css",
+            svg: "image/svg+xml",
+            webp: "image/webp",
+          }[name.split(".")[1]],
+        );
+        return res.end(readFileSync("ui/" + name));
+      }
+      res.writeHead(204);
+      res.end();
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    await page.goto("http://127.0.0.1:" + server.address().port);
+    const click = (s) => page.click(s),
+      press = (s) => page.keyboard.press(s);
+    const status = (id, value) =>
+      page.waitForFunction(
+        ([id, v]) => app.role === catalog[id].role && app.mods[id].state === v,
+        [id, value],
+      );
+    await page.waitForSelector("#civil");
+    await page.screenshot({ path: "dist/roles.png" });
+    await click("#civil");
+    await click("#free .summary");
+    await click("#free .bind");
+    await press("F7");
+    assert.match(await page.textContent("#warning"), /уже назначено/);
+    await click("#free .bind");
+    await press("Control+KeyB");
+    assert.equal(await page.textContent("#free .bind"), "Ctrl+B");
+    await click("#free .head input");
+    await page.waitForSelector("#hud canvas");
+    assert.equal(
+      await page
+        .locator("#hud")
+        .evaluate((e) => getComputedStyle(e).pointerEvents),
+      "none",
+    );
+    await press("Control+KeyB");
+    await status("free", "Running");
+    await press("Control+KeyB");
+    await status("free", "Stopped");
+    await click("#prefs");
+    await page.fill("[name=duration]", "1");
+    await click("#preview");
+    await click("#modal .x");
+    await page.waitForSelector("#hud canvas", { state: "detached" });
+    await page.reload();
+    await click("#civil");
+    await status("free", "Standby");
+    assert.equal(await page.textContent("#free .bind"), "Ctrl+B");
+    await click("#border .head input");
+    await press("F7");
+    await click("[data-do=plus]");
+    await click("[data-do=minus]");
+    await click("[data-do=offer]");
+    await page.waitForFunction(
+      () => app.mods.border.note === "Approved",
+      null,
+      { timeout: 8000 },
+    );
+    await click("#border .x");
+    await click("#cargo .head input");
+    await press("F8");
+    await status("cargo", "Waiting");
+    await click("[data-do=pause]");
+    await page.waitForTimeout(1100);
+    await page.screenshot({ path: "dist/cargo.png", fullPage: true });
+    await click("#cargo .x");
+    await status("cargo", "Stopped");
+    await press("Control+KeyB");
+    await click("#back");
+    await click("#police");
+    await click("#hold .head input");
+    await press("F9");
+    await status("hold", "Running");
+    await press("Control+Shift+KeyX");
+    await status("hold", "Stopped");
+    await page.waitForTimeout(1450);
+    const session = await page.context().newCDPSession(page);
+    await session.send("Performance.enable");
+    const metrics = async () =>
+      Object.fromEntries(
+        (await session.send("Performance.getMetrics")).metrics.map((m) => [
+          m.name,
+          m.value,
+        ]),
+      );
+    const start = await metrics();
+    await page.waitForTimeout(3000);
+    const end = await metrics();
+    console.log(
+      "Idle 3s, renderer task ms:",
+      ((end.TaskDuration - start.TaskDuration) * 1000).toFixed(2),
+      "JS heap MiB:",
+      (end.JSHeapUsedSize / 1048576).toFixed(2),
+    );
+    assert(end.TaskDuration - start.TaskDuration < 0.3);
+    // Exercise the desktop JS adapter without asserting that Win32 ran.
+    await page.addInitScript(() => {
+      const timeouts = new Map();
+      window.sdLoad = async () =>
+        JSON.stringify({ free: { delay: 65, enabled: true } });
+      window.sdSave = async (s) => {
+        window.saved = JSON.parse(s);
+      };
+      window.sdKeys = async (list) => {
+        window.bound = list;
+        return "";
+      };
+      window.sdHud = (png, ms, opacity) => {
+        window.toast = { png, ms, opacity };
+      };
+      window.sdTimer = (id, ms) => {
+        if (ms)
+          timeouts.set(
+            id,
+            setTimeout(() => {
+              timeouts.delete(id);
+              window.tick(id);
+            }, ms),
+          );
+        else {
+          clearTimeout(timeouts.get(id));
+          timeouts.delete(id);
+        }
+      };
+    });
+    await page.reload();
+    await click("#civil");
+    await status("free", "Standby");
+    assert.deepEqual(await page.evaluate(() => window.bound), [
+      "Ctrl+Shift+X",
+      "F6",
+    ]);
+    await page.evaluate(() => window.hot("F6"));
+    const other = await page.context().newPage();
+    await other.bringToFront();
+    await status("free", "Completed");
+    assert(
+      await page.evaluate(
+        () => window.toast.png.startsWith("iVBOR") && tasks.size === 0,
+      ),
+    );
+    await other.close();
+    assert.deepEqual(errors, []);
+    console.log("UI OK", file);
+  } finally {
+    server?.close();
+    await browser.close();
+  }
+}
+run().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

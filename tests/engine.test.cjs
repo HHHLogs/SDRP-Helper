@@ -1,0 +1,201 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { Engine, settings, catalog, validKey } = require("../ui/engine.js");
+function setup(id = "free", cfg = {}) {
+  const p = settings(),
+    jobs = new Map(),
+    events = [];
+  let t = 0,
+    n = 0;
+  const clock = {
+    now: () => t,
+    clear: (i) => jobs.delete(i),
+    set: (ms, fn) => {
+      jobs.set(++n, { at: t + ms, fn });
+      return n;
+    },
+  };
+  function advance(ms) {
+    const end = t + ms;
+    while (jobs.size) {
+      const [i, next] = Array.from(jobs).sort((a, b) => a[1].at - b[1].at)[0];
+      if (next.at > end) break;
+      jobs.delete(i);
+      t = next.at;
+      next.fn();
+    }
+    t = end;
+  }
+  Object.assign(p[id], { enabled: true }, cfg);
+  const engine = new Engine(
+    p,
+    clock,
+    () => {},
+    (...args) => events.push(args),
+  );
+  engine.select(catalog[id].role);
+  const m = engine.mods[id];
+  return {
+    engine,
+    m,
+    press: () => engine.hotkey(p[id].bind),
+    advance,
+    events,
+    jobs,
+  };
+}
+test("disabled and wrong role never start", () => {
+  const { engine, m, press, jobs } = setup("free", { enabled: false });
+  press();
+  assert.equal(m.state, "Disabled");
+  m.cfg.enabled = true;
+  engine.select("police");
+  press();
+  assert.equal(jobs.size, 0);
+});
+test("standby, repeat and switching roles cancel pending actions", () => {
+  const { engine, m, press, jobs, advance } = setup();
+  assert.equal(m.state, "Standby");
+  press();
+  assert.equal(m.state, "Running");
+  press();
+  assert.equal(m.state, "Stopped");
+  assert.equal(jobs.size, 0);
+  press();
+  engine.select("police");
+  advance(30000);
+  assert.equal(m.open, false);
+  assert.equal(jobs.size, 0);
+  assert.equal(engine.role, "police");
+});
+test("settings round trip, conflict recovery, limits", () => {
+  const p = settings();
+  p.free.bind = "Ctrl+Alt+Z";
+  p.hud.size = 120;
+  p.free.enabled = true;
+  assert.deepEqual(settings(JSON.parse(JSON.stringify(p))), p);
+  p.panic = p.free.bind;
+  p.free.delay = -1;
+  const restored = settings(p);
+  assert.notEqual(restored.panic, restored.free.bind);
+  assert.equal(restored.free.delay, 50);
+  assert(!validKey("F12"));
+});
+for (const id of ["free", "hold"]) {
+  test(id + " random keys, delay and completion", () => {
+    const { m, press, advance, jobs } = setup(id, { delay: 310 });
+    const samples = new Set();
+    for (let i = 0; i < 10; i++) {
+      press();
+      samples.add(m.data.letters.join(""));
+      advance(309);
+      assert.equal(m.data.index, 0);
+      advance(1);
+      assert.equal(m.data.index, 1);
+      advance(7 * 310);
+      assert.deepEqual(m.data.processed, m.data.letters);
+      assert.equal(m.state, "Completed");
+      assert.equal(jobs.size, 0);
+    }
+    assert(samples.size > 1);
+  });
+  test(id + " timeout", () => {
+    const { m, press, advance, jobs } = setup(id, { seconds: 1, delay: 600 });
+    press();
+    advance(1000);
+    assert.equal(m.note, "Время вышло");
+    assert.equal(jobs.size, 0);
+  });
+}
+test("NPC request then immediate stop on Approved", () => {
+  const { m, press, advance, jobs, events } = setup("border", {
+    delay: 100,
+    target: 200,
+  });
+  press();
+  advance(300);
+  assert.equal(m.data.reply, "Нужно больше");
+  advance(300);
+  assert.equal(m.note, "Approved");
+  assert.equal(m.data.amount, 200);
+  assert.equal(jobs.size, 0);
+  assert.equal(events.at(-1)[2], "Completed");
+});
+test("partial increment at maximum budget", () => {
+  const { m, press, advance } = setup("border", { budget: 175 });
+  press();
+  advance(5000);
+  assert.equal(m.data.amount, 175);
+  assert.equal(m.note, "Достигнут лимит");
+});
+test("cargo waits on progress, ignores other slots, consumes one per completion", () => {
+  const { m, press, advance } = setup("cargo", { delay: 50 });
+  press();
+  advance(160);
+  const d = m.data;
+  d.pause();
+  advance(60000);
+  assert.equal(d.slots[0], 10);
+  assert.equal(d.stock, 8);
+  d.progress(1, 100);
+  assert.equal(d.queue[0], 0);
+  d.pause();
+  advance(990);
+  assert.equal(d.queue[0], 1);
+  assert.equal(d.stock, 7);
+  advance(9000);
+  assert.equal(m.state, "Completed");
+  assert.equal(d.stock, 2);
+  assert(d.slots.every((x) => x === 100));
+});
+test("empty inventory and prefilled slots", () => {
+  const { m, press, advance } = setup("cargo", { stock: 1, full: 2 });
+  press();
+  advance(5000);
+  assert.equal(m.note, "Инвентарь пуст");
+  assert.deepEqual(m.data.slots, [100, 100, 100, 0, 0, 0]);
+  m.cfg.full = 6;
+  press();
+  assert.equal(m.state, "Completed");
+  m.cfg.full = 0;
+  m.cfg.stock = 0;
+  press();
+  assert.equal(m.state, "Stopped");
+});
+test("invalid progress fails closed", () => {
+  const { m, press, advance, jobs } = setup("cargo");
+  press();
+  advance(450);
+  m.data.progress(0, NaN);
+  assert.equal(m.state, "Error");
+  assert.equal(jobs.size, 0);
+});
+test("closing any simulated window cancels all work", () => {
+  for (const id in catalog) {
+    const { m, press, jobs } = setup(id);
+    press();
+    m.close();
+    assert.equal(m.state, "Stopped");
+    assert.equal(jobs.size, 0);
+  }
+});
+test("panic with three concurrent jobs and muted notifications", () => {
+  const { engine, m, press, jobs, events } = setup("free", { notify: false });
+  press();
+  assert.equal(events.length, 0);
+  for (const id of ["cargo", "border"]) {
+    const s = engine.mods[id];
+    s.cfg.enabled = true;
+    engine.hotkey(s.cfg.bind);
+  }
+  engine.hotkey(engine.p.panic);
+  assert.equal(jobs.size, 0);
+  assert.equal(m.state, "Stopped");
+  assert.equal(events.at(-1)[0], "panic");
+});
+test("idle load: no scheduled callbacks during 24 simulated hours", () => {
+  const { jobs, advance, events } = setup();
+  advance(86400000);
+  assert.equal(jobs.size, 0);
+  assert.equal(events.length, 0);
+});
