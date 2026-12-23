@@ -1,0 +1,3 @@
+49d550f7ede732b2a43c78c080bcef0709e225022466b1349655279dd0d8ad26  SanDiegoHelper.exe
+6cfdfc8c3d1224e84c5f89e75751b57bea4b0097a3a317d9c6b0709b3480ba68  Simulator.html
+5bc3cb4365f0d591f1b5a5cb103cd8e02dbeb40bcb655ad718f79b68dfbef5b1  SanDiegoHelper-1.0.zip
