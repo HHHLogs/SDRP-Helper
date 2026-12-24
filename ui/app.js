@@ -304,7 +304,7 @@ function actionPicker(id) {
   if (id === "border" && window.sdBorder)
     choices.unshift(["auto", "Автоподбор до лимита"]);
   if (id === "cargo" && window.sdTrunk)
-    choices.unshift(["trunk", "Заполнять · El Diablo Box"]);
+    choices.unshift(["trunk", "Все слоты · El Diablo Box"]);
   return `<label class="picker">Действие по бинду<select><option value="">Только наблюдать</option>${choices.map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`;
 }
 function card(id) {

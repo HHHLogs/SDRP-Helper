@@ -178,3 +178,91 @@ func TestVariableProgress(t *testing.T) {
 		}
 	}
 }
+
+func TestQueueFromRecording(t *testing.T) {
+	g, _ := still(t, "testdata/trunk01.png").findGrid(1)
+	var q loading
+	now := time.Now()
+	// Transition from 4+3 to 3+4 and back while the second slot is selected.
+	for i, n := range []string{"03", "05", "07", "09", "10", "12", "12", "12", "12"} {
+		v := still(t, "testdata/trunk"+n+".png").readGrid(g)
+		d := q.step(v, now)
+		now = now.Add(250 * time.Millisecond)
+		if d.failed || d.done || (i == 1 || i == 8) != (d.click != (image.Point{})) || d.click != (image.Point{}) && d.click != v.box {
+			t.Fatal(i, d, v)
+		}
+	}
+	if q.slot != 1 || q.stage != "fill" {
+		t.Fatal(q)
+	}
+}
+
+func TestQueueSevenSlots(t *testing.T) {
+	// Compose seven occupancy states from the recorded stored-box and plus icons.
+	source := still(t, "testdata/trunk12.png")
+	g, _ := still(t, "testdata/trunk01.png").findGrid(1)
+	var q loading
+	now := time.Now()
+	tick := func(v trunkView) decision {
+		now = now.Add(250 * time.Millisecond)
+		d := q.step(v, now)
+		if d.failed {
+			t.Fatal(q, d)
+		}
+		return d
+	}
+	panel := func(count int) trunkView {
+		f := frame{append([]byte(nil), source.pixels...), source.w, source.h}
+		for i := 0; i < 7; i++ {
+			from := g.center(2)
+			if i < count {
+				from = g.center(0)
+			}
+			to := g.center(i)
+			for y := -31; y <= 31; y++ {
+				a := ((from.Y+y)*f.w + from.X - 31) * 4
+				b := ((to.Y+y)*f.w + to.X - 31) * 4
+				copy(f.pixels[b:b+63*4], source.pixels[a:a+63*4])
+			}
+		}
+		v := f.readGrid(g)
+		v.selected = 0
+		return v
+	}
+	v := panel(0)
+	for i := 0; i < 7; i++ {
+		if d := tick(v); d.click != g.center(i) {
+			t.Fatal(i, d, v)
+		}
+		v.selected = i + 1
+		if d := tick(v); d.click != v.box || v.box.X == 0 {
+			t.Fatal(i, d, v)
+		}
+		v = panel(i + 1)
+		v.selected = i + 1 // outline remains on the packed slot
+		v.red = 14
+		for j := 0; j < i+3; j++ {
+			if d := tick(v); d.click.X != 0 || d.done || q.stage != "fill" {
+				t.Fatal(i, d)
+			}
+		}
+		v.red = 0
+		for j := 0; j < 3; j++ {
+			if d := tick(v); d.click.X != 0 || d.done != (i == 6 && j == 2) {
+				t.Fatal(i, d, v)
+			}
+		}
+	}
+}
+
+func TestQueueReorderedSlots(t *testing.T) {
+	q := loading{size: 3, slot: 1, filled: 1, stage: "fill", since: time.Now()}
+	v := trunkView{cells: [7]cell{vacant, packed, packed}, selected: 1}
+	v.centers[0] = image.Pt(50, 50)
+	for i := 0; i < 3; i++ {
+		q.step(v, time.Now())
+	}
+	if d := q.step(v, time.Now()); d.click != v.centers[0] || d.done {
+		t.Fatal(d)
+	}
+}

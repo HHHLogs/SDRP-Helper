@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25.x'
-      - run: go test -v -count=1 -run 'TestSmooth|TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' .
+      - run: go test -v -count=1 -run 'TestQueue|TestSmooth|TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' .
         env:
           SD_CLICK_TEST: '1'
       - name: Verify WebView2 click bridge, tray and background operation

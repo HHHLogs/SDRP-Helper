@@ -27,6 +27,7 @@ type loading struct {
 	menu         string
 	size         int
 	slot         int
+	filled       int // confirmed occupancy before the current item
 	stage        string
 	since, ready time.Time
 	stable       int
@@ -56,23 +57,40 @@ func (q *loading) step(v trunkView, now time.Time) decision {
 		q.ready = now.Add(q.delay)
 	}
 	elapsed := now.Sub(q.since)
+	packedCount, firstFree, freeCount := 0, -1, 0
+	unclear := false
+	for i, state := range v.cells[:q.size] {
+		if state == packed {
+			packedCount++
+		}
+		if state == unknown && firstFree < 0 {
+			unclear = true
+		}
+		if state == vacant {
+			freeCount++
+			if firstFree < 0 {
+				firstFree = i
+			}
+		}
+	}
 	switch q.stage {
 	case "choose":
-		for q.slot < q.size && v.cells[q.slot] == packed {
-			q.slot++
-		}
-		if q.slot == q.size {
-			return decision{status: "Все слоты заполнены", done: true}
-		}
-		if v.cells[q.slot] != vacant {
-			if elapsed > 4*time.Second {
-				return fail("Не удалось прочитать слот")
-			}
-			return decision{status: "Проверяю слот"}
-		}
 		if now.Before(q.ready) {
 			return decision{status: "Подготовка"}
 		}
+		// The game can rearrange both rows after placing an item. Use the
+		// current centres, including any gaps before the last clicked slot.
+		if v.red >= 9 || unclear || packedCount < q.filled {
+			if now.Sub(q.ready) > 4*time.Second {
+				return fail("Не удалось прочитать слоты")
+			}
+			return decision{status: "Проверяю слоты"}
+		}
+		if packedCount == q.size {
+			return decision{status: "Все слоты заполнены", done: true}
+		}
+		q.slot = firstFree
+		q.filled = packedCount
 		q.enter("bag", now)
 		r := decision{status: fmt.Sprintf("Слот %d · Backpack", q.slot+1)}
 		if v.selected != q.slot+1 || !v.backpack {
@@ -84,7 +102,7 @@ func (q *loading) step(v trunkView, now time.Time) decision {
 		if elapsed > 6*time.Second {
 			return fail("Рюкзак не распознан")
 		}
-		if !v.backpack || v.selected != q.slot+1 || now.Before(q.ready) {
+		if v.red >= 9 || v.cells[q.slot] == packed || !v.backpack || v.selected != q.slot+1 || now.Before(q.ready) {
 			q.stable = 0
 			return decision{status: "Жду рюкзак"}
 		}
@@ -105,16 +123,20 @@ func (q *loading) step(v trunkView, now time.Time) decision {
 		if elapsed > 2*time.Minute {
 			return fail("Слот не подтвердил загрузку")
 		}
-		if v.red < 9 && v.cells[q.slot] == packed && v.selected != q.slot+1 {
+		// A highlighted slot may already contain a box. The selection is
+		// not a progress signal. Require a new stored box in three frames.
+		complete := packedCount > q.filled && (v.cells[q.slot] == packed ||
+			(packedCount+freeCount == q.size && v.selected > 0 && v.selected != q.slot+1))
+		if v.red < 9 && complete {
 			q.stable++
 			if q.stable >= 3 {
-				q.slot++
-				q.enter("choose", now)
-				q.ready = now.Add(q.delay)
-				if q.slot == q.size {
+				q.filled = packedCount
+				if packedCount == q.size {
 					return decision{status: "Все слоты заполнены", done: true}
 				}
-				return decision{status: "Слот заполнен"}
+				q.enter("choose", now)
+				q.ready = now.Add(q.delay)
+				return decision{status: fmt.Sprintf("Заполнено %d/%d · ищу следующий слот", packedCount, q.size)}
 			}
 		} else {
 			q.stable = 0
