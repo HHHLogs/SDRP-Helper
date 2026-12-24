@@ -11,8 +11,6 @@ import (
 	"unsafe"
 )
 
-type point struct{ X, Y int32 }
-
 var gdi = windows.NewLazySystemDLL("gdi32.dll")
 var overlay uintptr
 var release func()

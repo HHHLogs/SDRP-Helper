@@ -73,6 +73,17 @@ func checkedInput(h uintptr, rect [4]int32, t target) string {
 	return sendTarget(h, t)
 }
 
+// Leave the hotkey in the UI queue for normal dispatch after SendInput returns.
+func hotkeyPending() bool {
+	var msg winMessage
+	return call("PeekMessageW", uintptr(unsafe.Pointer(&msg)), 0, 0x312, 0x312, 0) != 0
+}
+
+func cursorAt(expected point) bool {
+	actual, ok := cursor()
+	return ok && abs(int(actual.X-expected.X)) <= 4 && abs(int(actual.Y-expected.Y)) <= 4
+}
+
 func sendTarget(h uintptr, t target) string {
 	if h == 0 || call("GetForegroundWindow") != h {
 		return "Фокус окна потерян"
@@ -95,14 +106,38 @@ func sendTarget(h uintptr, t target) string {
 			return "Кнопка перекрыта"
 		}
 		metric := func(i uintptr) int32 { return int32(call("GetSystemMetrics", i)) }
-		x, okX := absolutePixel(p.X, metric(76), metric(78))
-		y, okY := absolutePixel(p.Y, metric(77), metric(79))
-		if !okX || !okY {
+		left, top, width, height := metric(76), metric(77), metric(78), metric(79)
+		eventsAt := func(q point) ([3]winInput, bool) {
+			x, okX := absolutePixel(q.X, left, width)
+			y, okY := absolutePixel(q.Y, top, height)
+			return mouseSequence(x, y), okX && okY
+		}
+		events, ok := eventsAt(p)
+		if !ok {
 			return "Цель вне экрана"
 		}
-		events := mouseSequence(x, y)
-		if err := inputEvent(events[0], "Наведение"); err != "" {
-			return err
+		start, ok := cursor()
+		if !ok {
+			return "Нет координат курсора"
+		}
+		reason := glide(start, p, time.Sleep, func(prev, next point) string {
+			if hotkeyPending() || modifiersHeld() {
+				return "Ввод прерван пользователем"
+			}
+			if call("GetForegroundWindow") != h {
+				return "Фокус окна потерян"
+			}
+			if !cursorAt(prev) {
+				return "Курсор смещён или заблокирован"
+			}
+			frame, ok := eventsAt(next)
+			if !ok {
+				return "Курсор вне экрана"
+			}
+			return inputEvent(frame[0], "Наведение")
+		})
+		if reason != "" {
+			return reason
 		}
 		// Do not click if the player moved away or the game locked the cursor.
 		time.Sleep(75 * time.Millisecond)
@@ -118,7 +153,7 @@ func sendTarget(h uintptr, t target) string {
 		}
 		down, up = events[1], events[2]
 	}
-	if modifiersHeld() {
+	if hotkeyPending() || modifiersHeld() {
 		return "Ввод прерван пользователем"
 	}
 	if call("GetForegroundWindow") != h {

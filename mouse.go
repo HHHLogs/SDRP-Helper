@@ -1,5 +1,12 @@
 package main
 
+import (
+	"math"
+	"time"
+)
+
+type point struct{ X, Y int32 }
+
 // Win64 INPUT has an 8-byte header and a 32-byte union. These fields
 // map to MOUSEINPUT; for keyboard events DX holds wVk and Data holds dwFlags.
 type winInput struct {
@@ -30,4 +37,29 @@ func mouseSequence(x, y int32) [3]winInput {
 	down := m
 	down.Flags |= leftDown
 	return [3]winInput{m, down, {Flags: leftUp}}
+}
+
+// Interpolate in physical pixels. Each step must be confirmed before the next
+// one so cancellation never skips straight to the final click.
+func glide(start, end point, sleep func(time.Duration), step func(point, point) string) string {
+	if start == end {
+		return ""
+	}
+	dx, dy := float64(end.X-start.X), float64(end.Y-start.Y)
+	frames := min(26, 7+int(math.Hypot(dx, dy)/45))
+	prev := start
+	for i := 1; i <= frames; i++ {
+		sleep(15 * time.Millisecond)
+		t := float64(i) / float64(frames)
+		ease := t * t * (3 - 2*t)
+		next := point{start.X + int32(math.Round(dx*ease)), start.Y + int32(math.Round(dy*ease))}
+		if next == prev {
+			continue
+		}
+		if reason := step(prev, next); reason != "" {
+			return reason
+		}
+		prev = next
+	}
+	return ""
 }
