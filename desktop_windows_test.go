@@ -21,7 +21,10 @@ func TestDesktop(t *testing.T) {
 	t.Setenv("LOCALAPPDATA", os.TempDir())
 	finished := false
 	run(func() {
-		view.Bind("testMinimize", func() {
+		view.Bind("testMinimize", func(probe string) {
+			if probe != "Кнопка Windows получила клик" {
+				t.Errorf("WebView click: %s", probe)
+			}
 			if tray.Window == 0 || registered[102] != "F6" {
 				t.Error("tray or F6 registration failed")
 			}
@@ -41,7 +44,7 @@ func TestDesktop(t *testing.T) {
 		view.Init(`window.addEventListener('sd-ready',async()=>{
  p.free.enabled=true;p.free.delay=85;select("civil")
  await sdKeys(bindings())
- await testMinimize()
+ await testMinimize(await window.sdProbe())
  clock.set(2200,()=>testFinish(app.mods.free.state))
  })`)
 		timer := time.AfterFunc(15*time.Second, func() { view.Destroy() })

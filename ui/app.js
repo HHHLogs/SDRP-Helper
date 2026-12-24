@@ -252,7 +252,8 @@ function preferences() {
   modal.innerHTML = `<button class="x" aria-label="Закрыть">${svg("close")}</button><h2>Настройки</h2>
  <div class="line">Экстренная остановка ${bindButton("panic")}</div>
  <h3>Уведомления HUD</h3><div class="inputs">${fields("hud")}</div>
- <button class="accent" id="preview">Проверить HUD</button><p>Настройки сохраняются автоматически. Для назначения клавиш используйте латинские буквы, цифры или F1–F11.</p>`;
+ <button class="accent" id="preview">Проверить HUD</button>
+ ${typeof window.sdProbe === "function" ? '<button id="probe">Проверить клик</button><p id="probeResult" role="status">Откроется тестовая кнопка. Не двигайте мышь во время проверки.</p>' : ""}<p>Настройки сохраняются автоматически. Для назначения клавиш используйте латинские буквы, цифры или F1–F11.</p>`;
   modal.querySelector(".x").onclick = () => modal.close();
   modal.append($("warning"), $("hud"));
   modal.onclose = () => {
@@ -260,6 +261,24 @@ function preferences() {
     document.body.append($("warning"), $("hud"));
   };
   $("preview").onclick = () => hud("free", "Запущено", "Running");
+  if ($("probe"))
+    $("probe").onclick = async () => {
+      const btn = $("probe"),
+        result = $("probeResult");
+      if (Object.values(app.mods).some(active)) {
+        result.textContent = "Сначала остановите активные функции.";
+        return;
+      }
+      btn.disabled = true;
+      result.textContent = "Проверяю нажатие и отпускание…";
+      try {
+        result.textContent = await window.sdProbe();
+      } catch {
+        result.textContent = "Ошибка проверки Windows";
+      } finally {
+        btn.disabled = false;
+      }
+    };
   modal.showModal();
 }
 function footer() {

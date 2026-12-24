@@ -2,7 +2,7 @@ name: Windows click check
 on:
   push:
     branches: [main]
-    paths: ['*.go', '.github/workflows/click.yml']
+    paths: ['*.go', 'ui/**', '.github/workflows/click.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,3 +20,15 @@ jobs:
       - run: go test -v -count=1 -run 'TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' .
         env:
           SD_CLICK_TEST: '1'
+      - name: Verify WebView2 click bridge, tray and background operation
+        shell: pwsh
+        run: |
+          go test -v -count=1 -timeout 45s -run '^TestDesktop$' . 2>&1 | Tee-Object -Variable report
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $reason = ($report | Select-String 'desktop_windows_test.go:|panic:|fatal error:|error:' | Select-Object -First 3) -join ' '
+            Write-Output "::error::$reason"
+          }
+          exit $code
+        env:
+          SD_DESKTOP_TEST: '1'

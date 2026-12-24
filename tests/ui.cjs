@@ -141,6 +141,7 @@ async function run() {
     // Exercise the desktop JS adapter without asserting that Win32 ran.
     await page.addInitScript(() => {
       const timeouts = new Map();
+      window.sdProbe = async () => "Кнопка Windows получила клик";
       window.sdAct = async (...args) => {
         window.sent = args;
         return { State: "Нажата E" };
@@ -206,6 +207,14 @@ async function run() {
       ),
     );
     await other.close();
+    await click("#prefs");
+    await click("#probe");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#probeResult").textContent ===
+        "Кнопка Windows получила клик",
+    );
+    await click("#modal .x");
     await click("#mode");
     await status("free", "Standby");
     await page.evaluate(() => window.hot("F6"));
