@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"image"
+	"runtime"
 	"time"
 	"unsafe"
 )
@@ -21,64 +24,113 @@ func act(id string, previous uintptr, action, key string) observation {
 	return captureMenu(id, previous, action)
 }
 
-// Win64 INPUT is 40 bytes. Its union starts at offset 8.
-type winInput struct {
-	Kind, Pad uint32
-	Payload   [32]byte
+// Apply physical coordinates consistently during both capture and input.
+// Restore the WebView thread's DPI context immediately afterwards.
+func physicalPixels() func() {
+	runtime.LockOSThread()
+	previous := call("SetThreadDpiAwarenessContext", ^uintptr(3)) // per monitor v2
+	return func() {
+		if previous != 0 {
+			call("SetThreadDpiAwarenessContext", previous)
+		}
+		runtime.UnlockOSThread()
+	}
 }
 
-func sendTarget(h uintptr, t target) bool {
-	var events [2]winInput
+func inputEvent(e winInput, stage string) string {
+	n, _, err := user.NewProc("SendInput").Call(1, uintptr(unsafe.Pointer(&e)), unsafe.Sizeof(e))
+	if n != 1 {
+		return fmt.Sprintf("%s: Windows %v", stage, err)
+	}
+	return ""
+}
+func visibleAt(h uintptr, p point) bool {
+	packed := uintptr(uint32(p.X)) | uintptr(uint32(p.Y))<<32
+	hit := call("WindowFromPoint", packed)
+	return hit == h || call("IsChild", h, hit) != 0
+}
+func cursor() (point, bool) {
+	var p point
+	ok := call("GetCursorPos", uintptr(unsafe.Pointer(&p)))
+	return p, ok != 0
+}
+func modifiersHeld() bool {
 	for _, vk := range []uintptr{1, 2, 16, 17, 18, 91, 92} {
 		if call("GetAsyncKeyState", vk)&0x8000 != 0 {
-			return false
+			return true
 		}
 	}
+	return false
+}
+func checkedInput(h uintptr, rect [4]int32, t target) string {
+	var latest [4]int32
+	if call("GetClientRect", h, uintptr(unsafe.Pointer(&latest))) == 0 || latest != rect {
+		return "Размер окна изменился"
+	}
+	if t.key == 0 && !t.point.In(image.Rect(0, 0, int(rect[2]), int(rect[3]))) {
+		return "Цель за пределами окна"
+	}
+	return sendTarget(h, t)
+}
+
+func sendTarget(h uintptr, t target) string {
 	if h == 0 || call("GetForegroundWindow") != h {
-		return false
+		return "Фокус окна потерян"
 	}
+	if modifiersHeld() {
+		return "Отпустите мышь и Ctrl/Alt/Shift"
+	}
+	var down, up winInput
 	if t.key != 0 {
-		for i := range events {
-			events[i].Kind = 1
-			events[i].Payload[0] = t.key
-			events[i].Payload[4] = byte(i * 2) // KEYEVENTF_KEYUP
-		}
+		down = winInput{Kind: 1, DX: int32(t.key)}
+		up = down
+		up.Data = 2
 	} else {
-		p := point{int32(t.point.X), int32(t.point.Y)}
+		client := point{int32(t.point.X), int32(t.point.Y)}
+		p := client
 		if call("ClientToScreen", h, uintptr(unsafe.Pointer(&p))) == 0 {
-			return false
+			return "Нет координат окна"
 		}
-		packed := uintptr(uint32(p.X)) | uintptr(uint32(p.Y))<<32
-		onPlayer := func() bool {
-			hit := call("WindowFromPoint", packed)
-			return hit == h || call("IsChild", h, hit) != 0
+		if !visibleAt(h, p) {
+			return "Кнопка перекрыта"
 		}
-		if !onPlayer() || call("GetForegroundWindow") != h {
-			return false
+		metric := func(i uintptr) int32 { return int32(call("GetSystemMetrics", i)) }
+		x, okX := absolutePixel(p.X, metric(76), metric(78))
+		y, okY := absolutePixel(p.Y, metric(77), metric(79))
+		if !okX || !okY {
+			return "Цель вне экрана"
 		}
-		if call("SetCursorPos", uintptr(p.X), uintptr(p.Y)) == 0 {
-			return false
+		events := mouseSequence(x, y)
+		if err := inputEvent(events[0], "Наведение"); err != "" {
+			return err
 		}
-		// Allow Roblox to receive the hover before the down event.
-		time.Sleep(65 * time.Millisecond)
-		var actual point
-		if call("GetCursorPos", uintptr(unsafe.Pointer(&actual))) == 0 || actual.X-p.X > 2 || p.X-actual.X > 2 || actual.Y-p.Y > 2 || p.Y-actual.Y > 2 || !onPlayer() {
-			return false
+		// Do not click if the player moved away or the game locked the cursor.
+		time.Sleep(75 * time.Millisecond)
+		actual, ok := cursor()
+		if !ok || abs(int(actual.X-p.X)) > 4 || abs(int(actual.Y-p.Y)) > 4 {
+			return "Курсор смещён или заблокирован"
 		}
-		events[0].Payload[12] = 2 // MOUSEEVENTF_LEFTDOWN
-		events[1].Payload[12] = 4 // MOUSEEVENTF_LEFTUP
+		if !visibleAt(h, p) || !visibleAt(h, actual) {
+			return "Кнопка перекрыта"
+		}
+		if call("ClientToScreen", h, uintptr(unsafe.Pointer(&client))) == 0 || client != p {
+			return "Окно сдвинулось"
+		}
+		down, up = events[1], events[2]
+	}
+	if modifiersHeld() {
+		return "Ввод прерван пользователем"
 	}
 	if call("GetForegroundWindow") != h {
-		return false
+		return "Фокус окна потерян"
 	}
-	// A press and release in the same frame can be invisible to games
-	// polling button state. Always send the release, even after focus loss.
-	emit := func(i int) bool {
-		return call("SendInput", 1, uintptr(unsafe.Pointer(&events[i])), unsafe.Sizeof(events[0])) == 1
+	if err := inputEvent(down, "Нажатие"); err != "" {
+		return err
 	}
-	if !emit(0) {
-		return false
+	// Never repeat DOWN. Always release, including after a focus change.
+	time.Sleep(100 * time.Millisecond)
+	if inputEvent(up, "Отпускание") != "" {
+		return inputEvent(up, "Отпускание")
 	}
-	time.Sleep(80 * time.Millisecond)
-	return emit(1) || emit(1)
+	return ""
 }

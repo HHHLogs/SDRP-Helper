@@ -2,7 +2,6 @@ package main
 
 import (
 	"time"
-	"unsafe"
 )
 
 var deal *negotiation
@@ -48,9 +47,11 @@ func borderFrame(h uintptr, f frame, rect [4]int32) observation {
 	}
 	if op != "" {
 		t, valid := resolve(l, "border", op)
-		var latest [4]int32
-		if !valid || call("GetClientRect", h, uintptr(unsafe.Pointer(&latest))) == 0 || latest != rect || !sendTarget(h, t) {
-			return observation{Error: "Клик не отправлен"}
+		if !valid {
+			return observation{Error: "Кнопка не найдена"}
+		}
+		if reason := checkedInput(h, rect, t); reason != "" {
+			return observation{Error: reason}
 		}
 	}
 	return observation{Window: h, State: note}

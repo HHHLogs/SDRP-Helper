@@ -43,6 +43,7 @@ func observe(id string, previous uintptr) observation {
 	return captureMenu(id, previous, "")
 }
 func captureMenu(id string, previous uintptr, action string) observation {
+	defer physicalPixels()()
 	h := call("GetForegroundWindow")
 	if previous != 0 && h != previous {
 		return observation{Error: "Фокус Roblox потерян"}
@@ -112,9 +113,8 @@ func captureMenu(id string, previous uintptr, action string) observation {
 					if !ok {
 						return observation{Error: "Цель не распознана"}
 					}
-					var latest [4]int32
-					if call("GetClientRect", h, uintptr(unsafe.Pointer(&latest))) == 0 || latest != rect || !sendTarget(h, t) {
-						return observation{Error: "Ввод не отправлен"}
+					if reason := checkedInput(h, rect, t); reason != "" {
+						return observation{Error: reason}
 					}
 					state = "Клик отправлен"
 					if t.key != 0 {
@@ -193,9 +193,8 @@ func trunkFrame(h uintptr, f frame, rect [4]int32) observation {
 		return observation{Error: d.status}
 	}
 	if d.click != (image.Point{}) {
-		var latest [4]int32
-		if call("GetClientRect", h, uintptr(unsafe.Pointer(&latest))) == 0 || latest != rect || !sendTarget(h, target{point: d.click}) {
-			return observation{Error: "Клик не отправлен"}
+		if reason := checkedInput(h, rect, target{point: d.click}); reason != "" {
+			return observation{Error: reason}
 		}
 	}
 	return observation{Window: h, State: d.status, Done: d.done}

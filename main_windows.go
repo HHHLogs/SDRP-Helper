@@ -218,6 +218,7 @@ func run(setup func()) {
 	view.Bind("sdHud", display)
 	view.Bind("sdObserve", observe)
 	view.Bind("sdAct", act)
+	view.Bind("sdProbe", func() string { return probeClick(hwnd) })
 	view.Bind("sdTrunk", trunkTick)
 	view.Bind("sdBorder", borderTick)
 	if setup != nil {
