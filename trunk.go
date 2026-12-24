@@ -24,7 +24,6 @@ type trunkView struct {
 }
 type loading struct {
 	grid         grid
-	menu         string
 	size         int
 	slot         int
 	filled       int // confirmed occupancy before the current item

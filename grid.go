@@ -220,25 +220,88 @@ func (f frame) smallGrid(base float64, n int) (grid, bool) {
 	for y := f.h / 6; y < 3*f.h/4; y++ {
 		for x := f.w / 5; x < 4*f.w/5; x++ {
 			p := image.Pt(x, y)
-			if !f.light(p) || !f.plus(p, pitch) {
+			if !f.gray(p) || !f.plus(p, pitch) {
 				continue
 			}
 			c := grid{p, pitch}
 			if f.ink(c, -14, 21, 29, 12) < 30 {
 				continue
 			}
-			g := grid{c.at(-120, -80), pitch}
-			v := f.readPanel(g, n)
-			if n == 1 && v.selected != 1 {
-				continue
-			}
-			ok := true
 			for i := 0; i < n; i++ {
-				if v.cells[i] == unknown {
-					ok = false
+				g := grid{c.at(-120+(n/2-i)*80, -80), pitch}
+				v := f.readPanel(g, n)
+				if n == 1 && !f.wheel(c) {
+					continue
+				}
+				ok := true
+				for i := 0; i < n; i++ {
+					if v.cells[i] == unknown {
+						ok = false
+					}
+				}
+				if ok {
+					return g, true
 				}
 			}
-			if ok {
+		}
+	}
+	return grid{}, false
+}
+
+// An unselected wheel has a dim plus on the blue wheel highlight.
+func (f frame) wheel(c grid) bool {
+	hits := 0
+	for _, offset := range []image.Point{{-47, 0}, {47, 0}, {0, -47}, {0, 47}, {-45, -45}, {45, -45}} {
+		p := c.at(offset.X, offset.Y)
+		r, g, b := f.color(p.X, p.Y)
+		if b > 105 && b > r+45 && b > g+22 {
+			hits++
+		}
+	}
+	return hits >= 3
+}
+
+func (f frame) panelGrid(scale float64, n int) (grid, bool) {
+	var g grid
+	var ok bool
+	if n == 7 {
+		g, ok = f.findGrid(scale)
+	} else {
+		g, ok = f.smallGrid(scale, n)
+	}
+	if ok {
+		return g, true
+	}
+	// A full panel has no plus icons. Locate the red badge of the first
+	// stored box, then require the complete layout of matching boxes.
+	pitch := int(math.Round(79 * scale))
+	for y := f.h / 7; y < 3*f.h/4; y += 2 {
+		for x := f.w / 8; x < 4*f.w/5; x += 2 {
+			r, b, c := f.color(x, y)
+			if r < 165 || r < 2*b || r < 2*c {
+				continue
+			}
+			badge := grid{image.Pt(x, y), pitch}
+			first := grid{badge.at(-20, 16), pitch}
+			if !f.carton(first.origin, pitch) {
+				continue
+			}
+			g = grid{first.at(-120+(n/2)*80, -80), pitch}
+			if n == 7 {
+				g = first
+			}
+			if n == 1 && !f.wheel(first) {
+				continue
+			}
+			v := f.readPanel(g, n)
+			full := true
+			for _, s := range v.cells[:n] {
+				if s != packed {
+					full = false
+					break
+				}
+			}
+			if full {
 				return g, true
 			}
 		}

@@ -304,7 +304,7 @@ function actionPicker(id) {
   if (id === "border" && window.sdBorder)
     choices.unshift(["auto", "Автоподбор до лимита"]);
   if (id === "cargo" && window.sdTrunk)
-    choices.unshift(["trunk", "Все слоты · El Diablo Box"]);
+    choices.unshift(["trunk", "Все отсеки · El Diablo Box"]);
   return `<label class="picker">Действие по бинду<select><option value="">Только наблюдать</option>${choices.map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>`;
 }
 function card(id) {
@@ -344,7 +344,7 @@ function select(role, live = false) {
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте отсек. Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
+          "Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. Хелпер обойдёт все шесть точек. Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;

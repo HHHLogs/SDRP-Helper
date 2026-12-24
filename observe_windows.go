@@ -130,7 +130,7 @@ func captureMenu(id string, previous uintptr, action string) observation {
 
 // The native queue owns all coordinates. The renderer may only request a
 // fresh frame for a queue armed by a physical hotkey in the same window.
-var trunkRun *loading
+var trunkRun *vehicleRun
 var trunkHWND uintptr
 
 func trunkTick(key string, delay int, start bool) observation {
@@ -144,7 +144,7 @@ func trunkTick(key string, delay int, start bool) observation {
 		}
 		trunkHWND = armed.window
 		armed.window = 0
-		trunkRun = &loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}
+		trunkRun = &vehicleRun{loading: loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}}
 	}
 	if trunkRun == nil {
 		return observation{Error: "Загрузка остановлена"}
@@ -161,34 +161,7 @@ func trunkFrame(h uintptr, f frame, rect [4]int32) observation {
 		return observation{Error: "Загрузка остановлена"}
 	}
 	menu, state := locate(f, "cargo")
-	if q.menu == "" {
-		q.menu = state
-		switch state {
-		case "Выбран отсек 1":
-			q.size = 7
-		case "Выбран отсек 4":
-			q.size = 3
-		case "Выбран отсек 2", "Выбран отсек 3", "Выбран отсек 5", "Выбран отсек 6":
-			q.size = 1
-		default:
-			return observation{Error: "Откройте отсек"}
-		}
-	} else if state != q.menu {
-		return observation{Error: "Отсек закрыт или сменился"}
-	}
-	if q.grid.pitch == 0 {
-		var ok bool
-		if q.size == 7 {
-			q.grid, ok = f.findGrid(menu.s)
-		} else {
-			q.grid, ok = f.smallGrid(menu.s, q.size)
-		}
-		if !ok {
-			return observation{Error: "Не вижу ячейки"}
-		}
-	}
-	v := f.readPanel(q.grid, q.size)
-	d := q.step(v, time.Now())
+	d := q.frame(menu, state, time.Now())
 	if d.failed {
 		return observation{Error: d.status}
 	}
