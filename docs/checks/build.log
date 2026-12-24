@@ -1,14 +1,14 @@
 all modules verified
 === RUN   TestAmount
---- PASS: TestAmount (0.16s)
+--- PASS: TestAmount (0.14s)
 === RUN   TestNegotiation
 --- PASS: TestNegotiation (0.00s)
 === RUN   TestNegotiationNoBlindRetries
 --- PASS: TestNegotiationNoBlindRetries (0.00s)
 === RUN   TestPage
---- PASS: TestPage (0.01s)
+--- PASS: TestPage (0.00s)
 === RUN   TestSave
---- PASS: TestSave (0.01s)
+--- PASS: TestSave (0.00s)
 === RUN   TestCodes
 --- PASS: TestCodes (0.00s)
 === RUN   TestWinInputLayout
@@ -20,16 +20,16 @@ all modules verified
 === RUN   TestSmoothCancellation
 --- PASS: TestSmoothCancellation (0.00s)
 === RUN   TestReferences
---- PASS: TestReferences (1.33s)
+--- PASS: TestReferences (1.12s)
 === RUN   TestIndependentScale
---- PASS: TestIndependentScale (0.20s)
+--- PASS: TestIndependentScale (0.19s)
 === RUN   TestBorderShift
---- PASS: TestBorderShift (0.08s)
+--- PASS: TestBorderShift (0.10s)
 === RUN   TestTrunkReference
-    trunk_test.go:34: 1920 5.448561ms {{754 446} 80} true {0 [1 1 1 1 1 1 1] [{754 446} {834 446} {914 446} {994 446} {794 526} {874 526} {954 526}] 0 false false {0 0}}
-    trunk_test.go:34: 1600 4.512804ms {{630 372} 66} true {0 [1 1 1 1 1 1 1] [{630 372} {696 372} {762 372} {828 372} {663 438} {729 438} {795 438}] 0 false false {0 0}}
-    trunk_test.go:34: 1280 15.193927ms {{506 298} 52} true {0 [1 1 1 1 1 1 1] [{506 298} {558 298} {610 298} {662 298} {532 350} {584 350} {636 350}] 0 false false {0 0}}
---- PASS: TestTrunkReference (0.17s)
+    trunk_test.go:34: 1920 5.322282ms {{754 446} 80} true {0 [1 1 1 1 1 1 1] [{754 446} {834 446} {914 446} {994 446} {794 526} {874 526} {954 526}] 0 false false {0 0}}
+    trunk_test.go:34: 1600 4.677021ms {{630 372} 66} true {0 [1 1 1 1 1 1 1] [{630 372} {696 372} {762 372} {828 372} {663 438} {729 438} {795 438}] 0 false false {0 0}}
+    trunk_test.go:34: 1280 8.151575ms {{506 298} 52} true {0 [1 1 1 1 1 1 1] [{506 298} {558 298} {610 298} {662 298} {532 350} {584 350} {636 350}] 0 false false {0 0}}
+--- PASS: TestTrunkReference (0.16s)
 === RUN   TestRecording
 --- PASS: TestRecording (0.06s)
 === RUN   TestWheel
@@ -40,5 +40,11 @@ all modules verified
 --- PASS: TestOnlyOtherItemLeft (0.01s)
 === RUN   TestVariableProgress
 --- PASS: TestVariableProgress (0.00s)
+=== RUN   TestQueueFromRecording
+--- PASS: TestQueueFromRecording (0.08s)
+=== RUN   TestQueueSevenSlots
+--- PASS: TestQueueSevenSlots (0.03s)
+=== RUN   TestQueueReorderedSlots
+--- PASS: TestQueueReorderedSlots (0.00s)
 PASS
-ok  	sdrp	2.128s
+ok  	sdrp	2.058s
