@@ -1,40 +1,44 @@
 all modules verified
 === RUN   TestAmount
---- PASS: TestAmount (0.14s)
+--- PASS: TestAmount (0.16s)
 === RUN   TestNegotiation
 --- PASS: TestNegotiation (0.00s)
 === RUN   TestNegotiationNoBlindRetries
 --- PASS: TestNegotiationNoBlindRetries (0.00s)
 === RUN   TestPage
---- PASS: TestPage (0.00s)
+--- PASS: TestPage (0.01s)
 === RUN   TestSave
---- PASS: TestSave (0.00s)
+--- PASS: TestSave (0.01s)
 === RUN   TestCodes
 --- PASS: TestCodes (0.00s)
 === RUN   TestWinInputLayout
 --- PASS: TestWinInputLayout (0.00s)
 === RUN   TestVirtualDesktop
 --- PASS: TestVirtualDesktop (0.00s)
+=== RUN   TestSmoothMovement
+--- PASS: TestSmoothMovement (0.00s)
+=== RUN   TestSmoothCancellation
+--- PASS: TestSmoothCancellation (0.00s)
 === RUN   TestReferences
---- PASS: TestReferences (1.16s)
+--- PASS: TestReferences (1.33s)
 === RUN   TestIndependentScale
---- PASS: TestIndependentScale (0.17s)
+--- PASS: TestIndependentScale (0.20s)
 === RUN   TestBorderShift
 --- PASS: TestBorderShift (0.08s)
 === RUN   TestTrunkReference
-    trunk_test.go:34: 1920 5.002485ms {{754 446} 80} true {0 [1 1 1 1 1 1 1] [{754 446} {834 446} {914 446} {994 446} {794 526} {874 526} {954 526}] 0 false false {0 0}}
-    trunk_test.go:34: 1600 3.620689ms {{630 372} 66} true {0 [1 1 1 1 1 1 1] [{630 372} {696 372} {762 372} {828 372} {663 438} {729 438} {795 438}] 0 false false {0 0}}
-    trunk_test.go:34: 1280 7.663534ms {{506 298} 52} true {0 [1 1 1 1 1 1 1] [{506 298} {558 298} {610 298} {662 298} {532 350} {584 350} {636 350}] 0 false false {0 0}}
---- PASS: TestTrunkReference (0.13s)
+    trunk_test.go:34: 1920 5.448561ms {{754 446} 80} true {0 [1 1 1 1 1 1 1] [{754 446} {834 446} {914 446} {994 446} {794 526} {874 526} {954 526}] 0 false false {0 0}}
+    trunk_test.go:34: 1600 4.512804ms {{630 372} 66} true {0 [1 1 1 1 1 1 1] [{630 372} {696 372} {762 372} {828 372} {663 438} {729 438} {795 438}] 0 false false {0 0}}
+    trunk_test.go:34: 1280 15.193927ms {{506 298} 52} true {0 [1 1 1 1 1 1 1] [{506 298} {558 298} {610 298} {662 298} {532 350} {584 350} {636 350}] 0 false false {0 0}}
+--- PASS: TestTrunkReference (0.17s)
 === RUN   TestRecording
---- PASS: TestRecording (0.05s)
+--- PASS: TestRecording (0.06s)
 === RUN   TestWheel
 --- PASS: TestWheel (0.02s)
 === RUN   TestHood
---- PASS: TestHood (0.09s)
+--- PASS: TestHood (0.08s)
 === RUN   TestOnlyOtherItemLeft
 --- PASS: TestOnlyOtherItemLeft (0.01s)
 === RUN   TestVariableProgress
 --- PASS: TestVariableProgress (0.00s)
 PASS
-ok  	sdrp	1.848s
+ok  	sdrp	2.128s
