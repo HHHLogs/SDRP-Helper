@@ -153,6 +153,10 @@ async function run() {
           ? { State: "Проверяю сумму" }
           : { Done: true, State: "Меню закрыто" };
       };
+      window.sdCompartments = async (reset) => {
+        if (reset) window.cleared = true;
+        return [!window.cleared, false, !window.cleared, false, false, false];
+      };
       window.sdTrunk = async (key, delay, start) => {
         if (!key) return {};
         return start
@@ -240,6 +244,9 @@ async function run() {
     await click("#mode");
     await click("#live");
     assert.equal(await page.inputValue("#cargo select"), "trunk");
+    await page.getByText("Заполнены · 1, 3").waitFor();
+    await click("#cargo .picker button");
+    await page.getByText("Нет заполненных отсеков").waitFor();
     assert.equal(await page.inputValue("#border select"), "auto");
     await click("#border .head input");
     await page.evaluate(() => window.hot("F7"));

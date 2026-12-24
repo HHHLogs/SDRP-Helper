@@ -219,6 +219,15 @@ func run(setup func()) {
 	view.Bind("sdObserve", observe)
 	view.Bind("sdAct", act)
 	view.Bind("sdProbe", func() string { return probeClick(hwnd) })
+	progress = loadProgress(filepath.Join(dir, "compartments.json"))
+	view.Bind("sdCompartments", func(reset bool) (compartments, error) {
+		if reset && trunkRun == nil {
+			if err := progress.save(compartments{}); err != nil {
+				return progress.full, err
+			}
+		}
+		return progress.full, nil
+	})
 	view.Bind("sdTrunk", trunkTick)
 	view.Bind("sdBorder", borderTick)
 	if setup != nil {

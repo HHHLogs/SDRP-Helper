@@ -10,14 +10,16 @@ import (
 
 var capacities = [...]int{7, 1, 1, 3, 1, 1}
 
-// A run starts at the selected dot and wraps once. Never issue the same
-// switch twice, even when the game is slow to update its highlighted dot.
+// Recheck the starting panel, then route only to unconfirmed dots.
 type vehicleRun struct {
 	loading
-	current, pending, visited int
-	deadline                  time.Time
-	confirmations             int
-	still                     int
+	current, pending int
+	full             compartments
+	unchanged        int
+	switchRetry      time.Time
+	deadline         time.Time
+	confirmations    int
+	still            int
 }
 
 func (r *vehicleRun) open(n int, now time.Time) {
@@ -40,6 +42,16 @@ func (r *vehicleRun) frame(l layout, state string, now time.Time) decision {
 		}
 		if n != 0 && n != r.pending && n != r.current {
 			return fail("Выбран другой отсек")
+		}
+		// One retry is allowed only when the old dot remains selected.
+		if n == r.current && !r.switchRetry.IsZero() {
+			r.unchanged++
+			if r.unchanged >= 3 && !now.Before(r.switchRetry) {
+				r.switchRetry = time.Time{}
+				return r.switchDot(l)
+			}
+		} else {
+			r.unchanged = 0
 		}
 		if n == r.pending {
 			r.confirmations++
@@ -78,6 +90,7 @@ func (r *vehicleRun) frame(l layout, state string, now time.Time) decision {
 			r.still = 0
 			r.confirmations = 0
 			r.closed = 0
+			r.packedFrames = 0
 			r.stable = 0
 			g, ok := l.frame.panelGrid(l.s, r.size)
 			if !ok {
@@ -92,6 +105,13 @@ func (r *vehicleRun) frame(l layout, state string, now time.Time) decision {
 		}
 		if r.still < 3 {
 			return decision{status: fmt.Sprintf("Жду остановки камеры · отсек %d", n)}
+		}
+	}
+	if r.stage == "fill" && v.red < 9 && v.cells[r.slot] == unknown && now.Sub(r.since) > time.Second && now.After(r.retryAt) {
+		r.retryAt = now.Add(time.Second)
+		if g, ok := l.frame.panelGrid(l.s, r.size); ok {
+			r.grid = g
+			v = l.readPanel(g, r.size)
 		}
 	}
 	d := r.advance(l, v, now)
@@ -120,7 +140,7 @@ func (r *vehicleRun) tracked(v trunkView) bool {
 func (r *vehicleRun) slotReady(f frame, click image.Point) bool {
 	v := f.readPanel(r.grid, r.size)
 	return v.red < 9 && v.cells[r.slot] == vacant && v.centers[r.slot] == click &&
-		((r.attempts == 1 && !(v.selected == r.slot+1 && v.backpack)) || (!v.backpack && v.selected == 0))
+		((r.attempts == 1 && !(v.selected == r.slot+1 && v.backpack)) || (!v.backpack && v.selected == 0) || (v.backpack && v.selected > 0 && v.selected != r.slot+1))
 }
 
 // A cancelled glide did not send DOWN. Keep the original bag deadline
@@ -134,6 +154,14 @@ func (r *vehicleRun) retarget(now time.Time) {
 }
 
 func (r *vehicleRun) advance(l layout, v trunkView, now time.Time) decision {
+	if r.full[r.current-1] && v.red < 9 {
+		for _, c := range v.cells[:r.size] {
+			if c == vacant {
+				r.full[r.current-1] = false
+				break
+			}
+		}
+	}
 	d := r.step(v, now)
 	if !d.done {
 		r.confirmations = 0
@@ -147,17 +175,22 @@ func (r *vehicleRun) advance(l layout, v trunkView, now time.Time) decision {
 			return decision{status: "Проверяю заполнение отсека"}
 		}
 	}
-	r.visited++
-	if r.visited == len(capacities) {
+	r.full[r.current-1] = true
+	r.pending = r.full.next(r.current)
+	if r.pending == 0 {
 		return decision{done: true, status: "Все отсеки заполнены"}
 	}
-	next := r.current%len(capacities) + 1
-	t, ok := resolve(l, "cargo", strconv.Itoa(next))
+	r.unchanged = 0
+	r.confirmations = 0
+	r.switchRetry = now.Add(2 * time.Second)
+	r.deadline = now.Add(6 * time.Second)
+	return r.switchDot(l)
+}
+
+func (r *vehicleRun) switchDot(l layout) decision {
+	t, ok := resolve(l, "cargo", strconv.Itoa(r.pending))
 	if !ok {
 		return fail("Не вижу точку следующего отсека")
 	}
-	r.pending = next
-	r.confirmations = 0
-	r.deadline = now.Add(6 * time.Second)
-	return decision{click: t.point, status: fmt.Sprintf("Переход в отсек %d", next)}
+	return decision{click: t.point, status: fmt.Sprintf("Переход в отсек %d", r.pending)}
 }

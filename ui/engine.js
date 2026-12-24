@@ -48,7 +48,7 @@ const labels = {
   Error: "Ошибка",
 };
 const limits = {
-  delay: [50, 5000, 450],
+  delay: [50, 5000, 180],
   budget: [0, 10000, 500],
   target: [0, 10000, 300],
   stock: [0, 100, 8],
@@ -65,7 +65,7 @@ const validKey = (k) =>
   );
 const ids = Object.keys(catalog);
 function settings(raw = {}) {
-  const p = { panic: "Ctrl+Shift+X", hud: {} };
+  const p = { timingVersion: 2, panic: "Ctrl+Shift+X", hud: {} };
   function read(obj, names) {
     return Object.fromEntries(
       names.map((n) => {
@@ -83,6 +83,7 @@ function settings(raw = {}) {
       enabled: r?.enabled === true,
       notify: r?.notify !== false,
       ...read(r, ["delay", ...catalog[id].fields]),
+      ...(raw?.timingVersion == null && r?.delay === 450 ? { delay: 180 } : {}),
     };
   }
   const binds = [raw?.panic, ...ids.map((id) => raw?.[id]?.bind)];
@@ -204,7 +205,7 @@ class Session {
       return this.finish(r.Error ? "Stopped" : "Completed", r.Error || r.State);
     if (r.State !== this.note && r.State !== "Ожидание")
       this.update("Waiting", r.State, true);
-    this.later(180, () => this.negotiate(false));
+    this.later(125, () => this.negotiate(false));
   }
   async loadTrunk(start = true) {
     if (start) {
@@ -222,7 +223,7 @@ class Session {
     if (r.Error || r.Done)
       return this.finish(r.Done ? "Completed" : "Stopped", r.Error || r.State);
     if (r.State !== this.note) this.update("Waiting", r.State, true);
-    this.later(250, () => this.loadTrunk(false));
+    this.later(140, () => this.loadTrunk(false));
   }
   async checkBorder(token, windowID, action, before, tries = 0) {
     let r;

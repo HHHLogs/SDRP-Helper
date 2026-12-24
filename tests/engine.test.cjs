@@ -306,7 +306,7 @@ test("trunk queue stops polling on repeat and ignores late result", async () => 
   done({ State: "Слот заполнен" });
   await Promise.resolve();
   assert.deepEqual(args, [
-    ["F8", 450, true],
+    ["F8", 180, true],
     ["", 0, false],
   ]);
   assert.equal(m.state, "Stopped");
@@ -338,4 +338,12 @@ test("border verifies a changed amount and never repeats an unconfirmed click", 
     assert.equal(m.state, changed ? "Completed" : "Stopped");
     assert.equal(jobs.size, 0);
   }
+});
+
+test("faster defaults migrate once and preserve custom delays", () => {
+  const p = settings({ cargo: { delay: 450 }, border: { delay: 350 } });
+  assert.equal(p.cargo.delay, 180);
+  assert.equal(p.border.delay, 350);
+  p.cargo.delay = 450;
+  assert.equal(settings(p).cargo.delay, 450);
 });

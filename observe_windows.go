@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -133,6 +134,7 @@ func captureMenu(id string, previous uintptr, action string) observation {
 
 // The native queue owns all coordinates. The renderer may only request a
 // fresh frame for a queue armed by a physical hotkey in the same window.
+var progress cargoProgress
 var trunkRun *vehicleRun
 var trunkHWND uintptr
 
@@ -147,7 +149,7 @@ func trunkTick(key string, delay int, start bool) observation {
 		}
 		trunkHWND = armed.window
 		armed.window = 0
-		trunkRun = &vehicleRun{loading: loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}}
+		trunkRun = &vehicleRun{full: progress.full, loading: loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}}
 	}
 	if trunkRun == nil {
 		return observation{Error: "Загрузка остановлена"}
@@ -165,13 +167,35 @@ func trunkFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observat
 	}
 	menu, state := locate(f, "cargo")
 	d := q.frame(menu, state, time.Now())
+	if err := progress.save(q.full); err != nil {
+		return observation{Error: "Не удалось сохранить отсеки"}
+	}
 	if d.failed {
 		return observation{Error: d.status}
 	}
 	if d.click != (image.Point{}) {
 		t := target{point: d.click}
+		const switching = "Проверяю переход"
 		const moved = "Уточняю положение слота"
-		if q.stage == "bag" && q.pending == 0 {
+		if q.pending != 0 {
+			t.beforeClick = func() string {
+				if !refresh() {
+					return "Не удалось проверить отсек"
+				}
+				latest, current := locate(f, "cargo")
+				if current == "" {
+					return "Меню отсеков закрыто"
+				}
+				if current != state {
+					return switching
+				}
+				next, ok := resolve(latest, "cargo", strconv.Itoa(q.pending))
+				if !ok || next.point != d.click {
+					return switching
+				}
+				return ""
+			}
+		} else if q.stage == "bag" {
 			t.beforeClick = func() string {
 				if !refresh() {
 					return "Не удалось проверить слот"
@@ -187,6 +211,9 @@ func trunkFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observat
 			}
 		}
 		if reason := checkedInput(h, rect, t); reason != "" {
+			if reason == switching {
+				return observation{Window: h, State: switching}
+			}
 			if reason == moved {
 				q.retarget(time.Now())
 				return observation{Window: h, State: moved}

@@ -51,7 +51,7 @@ func TestSmoothMovement(t *testing.T) {
 			last = next
 			return ""
 		})
-		if reason != "" || last != end || elapsed > 390*time.Millisecond || (end == point{} && elapsed != 0) || (abs(int(end.X))+abs(int(end.Y)) > 20 && moves < 5) {
+		if reason != "" || last != end || elapsed > 204*time.Millisecond || (end == point{} && elapsed != 0) || (abs(int(end.X))+abs(int(end.Y)) > 20 && moves < 5) {
 			t.Fatal(end, last, moves, elapsed)
 		}
 	}

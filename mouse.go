@@ -46,10 +46,10 @@ func glide(start, end point, sleep func(time.Duration), step func(point, point) 
 		return ""
 	}
 	dx, dy := float64(end.X-start.X), float64(end.Y-start.Y)
-	frames := min(26, 7+int(math.Hypot(dx, dy)/45))
+	frames := min(17, 6+int(math.Hypot(dx, dy)/68))
 	prev := start
 	for i := 1; i <= frames; i++ {
-		sleep(15 * time.Millisecond)
+		sleep(12 * time.Millisecond)
 		t := float64(i) / float64(frames)
 		ease := t * t * (3 - 2*t)
 		next := point{start.X + int32(math.Round(dx*ease)), start.Y + int32(math.Round(dy*ease))}

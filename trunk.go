@@ -32,6 +32,8 @@ type loading struct {
 	stable           int
 	closed, attempts int
 	retryAt          time.Time
+	sawProgress      bool
+	packedFrames     int
 	delay            time.Duration
 }
 type decision struct {
@@ -48,7 +50,7 @@ func (q *loading) enter(s string, now time.Time) {
 }
 
 func (q *loading) bagDeadline() time.Time {
-	return q.since.Add(7*time.Second + 2*q.delay)
+	return q.since.Add(7*time.Second + 3*q.delay)
 }
 
 func (q *loading) openSlot(v trunkView, now time.Time) decision {
@@ -105,19 +107,35 @@ func (q *loading) step(v trunkView, now time.Time) decision {
 		q.slot = firstFree
 		q.filled = packedCount
 		q.enter("bag", now)
-		q.closed, q.attempts = 0, 0
+		q.closed, q.attempts, q.packedFrames = 0, 0, 0
 		if v.selected != q.slot+1 || !v.backpack {
 			return q.openSlot(v, now)
 		}
 		q.ready = now.Add(q.delay)
+		q.retryAt = q.ready
 		return decision{status: fmt.Sprintf("Слот %d · Backpack", q.slot+1)}
 	case "bag":
 		if now.After(q.bagDeadline()) {
 			return fail("Рюкзак не распознан")
 		}
+		// The game can finish a delayed placement while the bag opens.
+		// Re-scan instead of clicking an occupied cell or marking the panel full.
+		if v.red < 9 && v.cells[q.slot] == packed && packedCount > q.filled {
+			q.packedFrames++
+			if q.packedFrames >= 3 {
+				q.filled = packedCount
+				q.enter("choose", now)
+				q.ready = now.Add(q.delay)
+				return decision{status: "Обновляю очередь слотов"}
+			}
+		} else {
+			q.packedFrames = 0
+		}
 		// Retry only a visibly closed, empty slot. A selected slot, a bag
 		// still rendering, or an active progress bar must never be toggled.
-		if q.attempts < 3 && v.red < 9 && v.cells[q.slot] == vacant && !v.backpack && v.selected == 0 {
+		closed := !v.backpack && v.selected == 0
+		otherSlot := v.backpack && v.selected > 0 && v.selected != q.slot+1
+		if q.attempts < 3 && v.red < 9 && v.cells[q.slot] == vacant && (closed || otherSlot) {
 			q.closed++
 			if q.closed >= 3 && !now.Before(q.retryAt) {
 				return q.openSlot(v, now)
@@ -140,9 +158,16 @@ func (q *loading) step(v trunkView, now time.Time) decision {
 			}
 			return decision{status: "Ищу El Diablo Box"}
 		}
+		q.sawProgress = false
 		q.enter("fill", now)
 		return decision{status: fmt.Sprintf("Загрузка · %d/%d", q.slot+1, q.size), click: v.box}
 	case "fill":
+		if v.red >= 9 {
+			q.sawProgress = true
+		}
+		if !q.sawProgress && elapsed > 10*time.Second && v.cells[q.slot] != packed && packedCount <= q.filled {
+			return fail("Загрузка не началась · повторите бинд")
+		}
 		if elapsed > 2*time.Minute {
 			return fail("Слот не подтвердил загрузку")
 		}

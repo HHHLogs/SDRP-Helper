@@ -145,7 +145,7 @@ func TestVehicleMovingWheel(t *testing.T) {
 		return out
 	}
 	now := time.Now()
-	r := vehicleRun{current: 2, pending: 3, visited: 2, deadline: now.Add(6 * time.Second)}
+	r := vehicleRun{current: 2, pending: 3, full: compartments{true, true}, deadline: now.Add(6 * time.Second)}
 	tick := func(l layout) decision {
 		now = now.Add(250 * time.Millisecond)
 		d := r.frame(l, state, now)

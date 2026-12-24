@@ -344,7 +344,7 @@ function select(role, live = false) {
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. Хелпер обойдёт все шесть точек. Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
+          "Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;
@@ -368,6 +368,37 @@ function select(role, live = false) {
   for (const id of list) {
     const el = $(id),
       m = app.mods[id];
+    if (id === "cargo" && app.observe && window.sdCompartments) {
+      const row = document.createElement("div");
+      row.className = "picker";
+      row.innerHTML =
+        '<span aria-live="polite"></span><button type="button">Сбросить отсеки</button>';
+      const reset = row.querySelector("button");
+      const label = row.querySelector("span");
+      let request = 0;
+      el.refreshProgress = async (clear = false) => {
+        const seq = ++request;
+        reset.disabled = active(m) || clear;
+        try {
+          const full = await window.sdCompartments(clear);
+          if (seq !== request) return;
+          const list = full.flatMap((done, i) => (done ? [i + 1] : []));
+          label.textContent = list.length
+            ? "Заполнены · " + list.join(", ")
+            : "Нет заполненных отсеков";
+        } catch {
+          warn("Не удалось обновить список отсеков");
+        } finally {
+          if (seq === request) reset.disabled = active(m);
+        }
+      };
+      reset.onclick = () => {
+        if (!active(m)) el.refreshProgress(true);
+      };
+      reset.title = "После смены машины или разгрузки";
+      el.querySelector(".picker").after(row);
+      el.refreshProgress();
+    }
     const picker = el.querySelector("select");
     if (picker)
       picker.onchange = () => {
@@ -451,6 +482,7 @@ function render(m) {
   const el = $(m.id),
     status = el.querySelector(".status"),
     box = el.querySelector(".scene");
+  el.refreshProgress?.();
   status.style.color = colors[m.state];
   status.textContent = app.observe && m.note ? m.note : labels[m.state];
   box.hidden = !m.open;

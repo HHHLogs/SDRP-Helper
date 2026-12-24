@@ -140,7 +140,7 @@ func sendTarget(h uintptr, t target) string {
 			return reason
 		}
 		// Do not click if the player moved away or the game locked the cursor.
-		time.Sleep(75 * time.Millisecond)
+		time.Sleep(42 * time.Millisecond)
 		if t.beforeClick != nil {
 			if reason := t.beforeClick(); reason != "" {
 				return reason
@@ -168,7 +168,7 @@ func sendTarget(h uintptr, t target) string {
 		return err
 	}
 	// Never repeat DOWN. Always release, including after a focus change.
-	time.Sleep(100 * time.Millisecond)
+	time.Sleep(70 * time.Millisecond)
 	if inputEvent(up, "Отпускание") != "" {
 		return inputEvent(up, "Отпускание")
 	}
