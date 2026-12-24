@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestReplay(t *testing.T) {
@@ -19,11 +20,17 @@ func TestReplay(t *testing.T) {
 			t.Fatal(name, len(files))
 		}
 		var g grid
+		var q negotiation
+		q.limit = 2000
 		for i, path := range files {
 			f := still(t, path)
 			l, state := locate(f, name)
 			n := i + 1
 			if name == "border" {
+				_, op, note, stop := q.inspect(f, time.Unix(0, int64(i)*200000000))
+				if n <= 13 && stop || n >= 14 && (!stop || note != "APPROVED" || op != "") {
+					t.Errorf("approval frame %d: %s %s %v", n, op, note, stop)
+				}
 				if n <= 13 {
 					value, ok := l.amount()
 					if !ok || value != 1000 {

@@ -126,26 +126,3 @@ func (l layout) amount() (int, bool) {
 	}
 	return value, currency && digits >= 1 && digits <= 5 && (comma < 0 && digits <= 3 || comma > 0 && digits-comma == 3)
 }
-
-// Record only the white lettering between the licence and the offer row.
-type reply [24]uint64
-
-func (l layout) message() reply {
-	var a reply
-	for y := 0; y < 24; y++ {
-		for x := 0; x < 64; x++ {
-			if l.count(26+x*6, 302+y, 6, 1, 1, white) >= 2 {
-				a[y] |= 1 << x
-			}
-		}
-	}
-	return a
-}
-func (a reply) different(b reply) bool {
-	count, delta := 0, 0
-	for i, v := range a {
-		count += bits.OnesCount64(v)
-		delta += bits.OnesCount64(v ^ b[i])
-	}
-	return count > 40 && delta > 160
-}

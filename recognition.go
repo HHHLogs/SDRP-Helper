@@ -115,13 +115,19 @@ func (l layout) challenge() string {
 	return "Активная клавиша"
 }
 func (l layout) offer() string {
-	if !l.check(302, 356, red) || !l.check(372, 377, red) || !l.check(87, 381, dark) || !l.check(163, 382, dark) {
+	if !l.check(87, 381, dark) || !l.check(163, 382, dark) {
 		return ""
 	}
 	for _, p := range []image.Point{{45, 72}, {173, 79}, {368, 87}, {228, 152}, {295, 213}, {50, 244}} {
 		if !l.check(p.X, p.Y, cream) {
 			return ""
 		}
+	}
+	if !l.check(302, 356, red) || !l.check(372, 377, red) {
+		if l.grayRaise() {
+			return "Raise"
+		}
+		return ""
 	}
 	if l.count(38, 350, 55, 37, 2, white) < 3 || l.count(213, 353, 38, 27, 2, white) < 6 || l.count(302, 349, 82, 35, 2, white) < 16 {
 		return ""

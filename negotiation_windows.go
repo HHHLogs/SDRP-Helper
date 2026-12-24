@@ -33,16 +33,11 @@ func borderTick(key string, delay, limit int, start bool) observation {
 	return r
 }
 func borderFrame(h uintptr, f frame, rect [4]int32) observation {
-	l, state := locate(f, "border")
-	if state == "" {
-		if deal.phase == "reply" {
-			return observation{Done: true, State: "Меню закрыто"}
-		}
-		return observation{Error: "Меню не найдено"}
-	}
-	amount, ok := l.amount()
-	op, note, stop := deal.step(amount, ok, l.message(), time.Now())
+	l, op, note, stop := deal.inspect(f, time.Now())
 	if stop {
+		if note == "APPROVED" {
+			return observation{Done: true, State: note}
+		}
 		return observation{Error: note}
 	}
 	if op != "" {

@@ -39,7 +39,10 @@ func (l layout) controls() bool {
 	if !l.check(282, 354, red) || !l.check(382, 376, red) || !l.check(80, 378, dark) || !l.check(216, 380, dark) {
 		return false
 	}
-	if l.count(54, 361, 20, 12, 1, white) < 5 || l.count(222, 357, 20, 20, 1, white) < 10 || l.count(302, 349, 82, 35, 2, white) < 16 {
+	return l.count(302, 349, 82, 35, 2, white) >= 16 && l.signsAndAmount()
+}
+func (l layout) signsAndAmount() bool {
+	if l.count(54, 361, 20, 12, 1, white) < 5 || l.count(222, 357, 20, 20, 1, white) < 10 {
 		return false
 	}
 	n := 0
@@ -66,4 +69,54 @@ func (l layout) digitMask() string {
 		}
 	}
 	return string(out[:])
+}
+
+// The inactive Raise button is neutral grey. Require both sides, the
+// caption, the two signs and the green amount, not just a grey rectangle.
+func (l layout) grayRaise() bool {
+	hits := 0
+	for _, x := range []int{270, 276, 285, 362, 375, 386} {
+		for _, y := range []int{351, 359, 375, 382} {
+			r, g, b := l.color(int(l.x+float64(x)*l.s), int(l.y+float64(y)*l.s))
+			if min(r, g, b) > 32 && max(r, g, b) < 212 && max(r, g, b)-min(r, g, b) < 36 {
+				hits++
+			}
+		}
+	}
+	if hits < 12 {
+		return false
+	}
+	letters := 0
+	for x := 303; x < 380; x += 2 {
+		for y := 355; y < 379; y += 2 {
+			r, g, b := l.color(int(l.x+float64(x)*l.s), int(l.y+float64(y)*l.s))
+			if min(r, g, b) > 148 && max(r, g, b)-min(r, g, b) < 35 {
+				letters++
+			}
+		}
+	}
+	return letters >= 16 && l.signsAndAmount()
+}
+
+// The green approval spans the licence, including the frame on which
+// the offer controls have not yet disappeared. Anchor to the last valid row.
+func (l layout) approved() bool {
+	if l.s <= 0 {
+		return false
+	}
+	columns, total := 0, 0
+	for x := 60; x < 380; x += 5 {
+		hits := 0
+		for y := 50; y < 280; y += 5 {
+			r, g, b := l.color(int(l.x+float64(x)*l.s), int(l.y+float64(y)*l.s))
+			if g > 45 && g > r+27 && g > b+24 && g < 185 {
+				hits++
+			}
+		}
+		if hits >= 3 {
+			columns++
+		}
+		total += hits
+	}
+	return columns >= 42 && total >= 320
 }

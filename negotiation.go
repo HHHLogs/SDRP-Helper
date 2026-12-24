@@ -8,12 +8,14 @@ import (
 type negotiation struct {
 	limit, last, stable, previous int
 	phase                         string
-	baseline, response            reply
+	anchor                        layout
+	gray                          bool
+	missing                       int
 	delay                         time.Duration
 	ready, since                  time.Time
 }
 
-func (q *negotiation) step(amount int, readable bool, text reply, now time.Time) (string, string, bool) {
+func (q *negotiation) step(amount int, readable bool, gray bool, now time.Time) (string, string, bool) {
 	if q.phase == "" {
 		q.phase = "start"
 		q.since = now
@@ -34,7 +36,8 @@ func (q *negotiation) step(amount int, readable bool, text reply, now time.Time)
 		}
 		return "", "Проверяю сумму", false
 	}
-	if amount != q.previous {
+	if amount != q.previous || gray != q.gray {
+		q.gray = gray
 		q.previous = amount
 		q.stable = 0
 	}
@@ -50,19 +53,12 @@ func (q *negotiation) step(amount int, readable bool, text reply, now time.Time)
 		q.stable = 0
 		return action, note, false
 	}
-	if q.phase == "reply" {
-		if amount != q.last {
+	if q.phase == "reply" || (q.phase == "start" && gray) {
+		if q.phase == "reply" && amount != q.last {
 			return "", "Сумма изменилась", true
 		}
-		// Only react to a stable replacement of the NPC prompt. Never increase
-		// just because time has passed or a button disappeared.
-		if !text.different(q.baseline) {
-			q.response = reply{}
+		if !gray {
 			return "", "Жду ответа NPC", false
-		}
-		if q.response == (reply{}) || text.different(q.response) {
-			q.response = text
-			return "", "Проверяю ответ", false
 		}
 		if amount >= q.limit {
 			return "", "Достигнут лимит", true
@@ -89,7 +85,41 @@ func (q *negotiation) step(amount int, readable bool, text reply, now time.Time)
 	if amount == 0 {
 		return send("plus", "increase", "Выбираю сумму")
 	}
-	q.baseline = text
-	q.response = reply{}
+	if gray {
+		return "", "Жду активации Raise", false
+	}
 	return send("offer", "reply", fmt.Sprintf("Предлагаю $%d", amount))
+}
+
+// Keep geometry only. The captured pixels belong to the current frame.
+func (q *negotiation) inspect(f frame, now time.Time) (layout, string, string, bool) {
+	l := q.anchor
+	l.frame = f
+	if l.approved() {
+		return l, "", "APPROVED", true
+	}
+	gray := false
+	if l.s > 0 && l.grayRaise() {
+		gray = true
+	} else if l.s == 0 || !l.controls() {
+		var state string
+		l, state = locate(f, "border")
+		if state == "" {
+			q.stable = 0
+			q.missing++
+			if q.missing >= 4 {
+				return l, "", "Меню закрыто", true
+			}
+			return l, "", "Проверяю меню", false
+		}
+		if l.approved() {
+			return l, "", "APPROVED", true
+		}
+		gray = state == "Raise"
+	}
+	q.missing = 0
+	q.anchor = layout{x: l.x, y: l.y, s: l.s}
+	amount, ok := l.amount()
+	op, note, stop := q.step(amount, ok, gray, now)
+	return l, op, note, stop
 }
