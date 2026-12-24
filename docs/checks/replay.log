@@ -1,7 +1,7 @@
 === RUN   TestReplay
-    replay_test.go:69: wheel sample 22 progress pixels 0 state 1
-    replay_test.go:69: wheel sample 30 progress pixels 15 state 0
-    replay_test.go:69: wheel sample 41 progress pixels 0 state 2
---- PASS: TestReplay (4.17s)
+    replay_test.go:76: wheel sample 22 progress pixels 0 state 1
+    replay_test.go:76: wheel sample 30 progress pixels 15 state 0
+    replay_test.go:76: wheel sample 41 progress pixels 0 state 2
+--- PASS: TestReplay (4.16s)
 PASS
-ok  	sdrp	4.171s
+ok  	sdrp	4.163s
