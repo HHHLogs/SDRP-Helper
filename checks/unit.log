@@ -2,28 +2,28 @@
 > test
 > node --test tests/engine.test.cjs
 
-✔ disabled and wrong role never start (3.354533ms)
-✔ standby, repeat and switching roles cancel pending actions (0.66845ms)
-✔ settings round trip, conflict recovery, limits (3.112279ms)
-✔ free random keys, delay and completion (0.916658ms)
-✔ free timeout (0.295824ms)
-✔ hold random keys, delay and completion (1.943025ms)
-✔ hold timeout (0.13309ms)
-✔ NPC request then immediate stop on Approved (0.444659ms)
-✔ partial increment at maximum budget (0.29929ms)
-✔ cargo waits on progress, ignores other slots, consumes one per completion (1.011331ms)
-✔ empty inventory and prefilled slots (3.933463ms)
-✔ invalid progress fails closed (0.468935ms)
-✔ closing any simulated window cancels all work (0.238148ms)
-✔ panic with three concurrent jobs and muted notifications (0.230396ms)
-✔ idle load: no scheduled callbacks during 24 simulated hours (0.162975ms)
-✔ observation starts only on bind and stops when menu disappears (0.551429ms)
-✔ observation cancels on focus loss (0.187251ms)
-✔ late frame cannot resume stopped observation (0.413311ms)
-✔ one click per hotkey after delay; a second key cancels pending input (0.299751ms)
-✔ missing menu or focus loss does not launch a delayed action (0.423787ms)
-✔ trunk queue stops polling on repeat and ignores late result (0.250196ms)
-✔ border verifies a changed amount and never repeats an unconfirmed click (0.987144ms)
+✔ disabled and wrong role never start (2.508369ms)
+✔ standby, repeat and switching roles cancel pending actions (0.536316ms)
+✔ settings round trip, conflict recovery, limits (1.407986ms)
+✔ free random keys, delay and completion (0.753543ms)
+✔ free timeout (0.269115ms)
+✔ hold random keys, delay and completion (1.240354ms)
+✔ hold timeout (0.11297ms)
+✔ NPC request then immediate stop on Approved (0.277957ms)
+✔ partial increment at maximum budget (0.157707ms)
+✔ cargo waits on progress, ignores other slots, consumes one per completion (0.540773ms)
+✔ empty inventory and prefilled slots (0.250817ms)
+✔ invalid progress fails closed (0.580067ms)
+✔ closing any simulated window cancels all work (0.217897ms)
+✔ panic with three concurrent jobs and muted notifications (0.194262ms)
+✔ idle load: no scheduled callbacks during 24 simulated hours (0.118327ms)
+✔ observation starts only on bind and stops when menu disappears (0.390076ms)
+✔ observation cancels on focus loss (0.153751ms)
+✔ late frame cannot resume stopped observation (0.335074ms)
+✔ one click per hotkey after delay; a second key cancels pending input (0.350547ms)
+✔ missing menu or focus loss does not launch a delayed action (0.368003ms)
+✔ trunk queue stops polling on repeat and ignores late result (0.256455ms)
+✔ border verifies a changed amount and never repeats an unconfirmed click (0.722836ms)
 ℹ tests 22
 ℹ suites 0
 ℹ pass 22
@@ -31,4 +31,4 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 101.622561
+ℹ duration_ms 94.640189
