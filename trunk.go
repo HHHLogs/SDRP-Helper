@@ -23,14 +23,16 @@ type trunkView struct {
 	box                 image.Point
 }
 type loading struct {
-	grid         grid
-	size         int
-	slot         int
-	filled       int // confirmed occupancy before the current item
-	stage        string
-	since, ready time.Time
-	stable       int
-	delay        time.Duration
+	grid             grid
+	size             int
+	slot             int
+	filled           int // confirmed occupancy before the current item
+	stage            string
+	since, ready     time.Time
+	stable           int
+	closed, attempts int
+	retryAt          time.Time
+	delay            time.Duration
 }
 type decision struct {
 	status       string
@@ -43,6 +45,18 @@ func (q *loading) enter(s string, now time.Time) {
 	q.stage = s
 	q.since = now
 	q.stable = 0
+}
+
+func (q *loading) bagDeadline() time.Time {
+	return q.since.Add(7*time.Second + 2*q.delay)
+}
+
+func (q *loading) openSlot(v trunkView, now time.Time) decision {
+	q.attempts++
+	q.closed = 0
+	q.ready = now.Add(q.delay)
+	q.retryAt = now.Add(max(1600*time.Millisecond, q.delay))
+	return decision{status: fmt.Sprintf("Открываю слот %d · попытка %d/3", q.slot+1, q.attempts), click: v.centers[q.slot]}
 }
 
 // Every transition requires evidence in the current frame. A deadline only
@@ -91,15 +105,25 @@ func (q *loading) step(v trunkView, now time.Time) decision {
 		q.slot = firstFree
 		q.filled = packedCount
 		q.enter("bag", now)
-		r := decision{status: fmt.Sprintf("Слот %d · Backpack", q.slot+1)}
+		q.closed, q.attempts = 0, 0
 		if v.selected != q.slot+1 || !v.backpack {
-			r.click = v.centers[q.slot]
+			return q.openSlot(v, now)
 		}
 		q.ready = now.Add(q.delay)
-		return r
+		return decision{status: fmt.Sprintf("Слот %d · Backpack", q.slot+1)}
 	case "bag":
-		if elapsed > 6*time.Second {
+		if now.After(q.bagDeadline()) {
 			return fail("Рюкзак не распознан")
+		}
+		// Retry only a visibly closed, empty slot. A selected slot, a bag
+		// still rendering, or an active progress bar must never be toggled.
+		if q.attempts < 3 && v.red < 9 && v.cells[q.slot] == vacant && !v.backpack && v.selected == 0 {
+			q.closed++
+			if q.closed >= 3 && !now.Before(q.retryAt) {
+				return q.openSlot(v, now)
+			}
+		} else {
+			q.closed = 0
 		}
 		if v.red >= 9 || v.cells[q.slot] == packed || !v.backpack || v.selected != q.slot+1 || now.Before(q.ready) {
 			q.stable = 0

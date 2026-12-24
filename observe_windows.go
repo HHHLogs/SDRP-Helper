@@ -81,12 +81,15 @@ func captureMenu(id string, previous uintptr, action string) observation {
 	if call("GetForegroundWindow") != h {
 		return observation{Error: "Фокус Roblox потерян"}
 	}
-	if g("BitBlt", dc, 0, 0, uintptr(w), uintptr(height), src, 0, 0, 0x00CC0020) == 0 {
-		return observation{Error: "Ошибка чтения кадра"}
+	refresh := func() bool {
+		if call("GetForegroundWindow") != h || g("BitBlt", dc, 0, 0, uintptr(w), uintptr(height), src, 0, 0, 0x00CC0020) == 0 {
+			return false
+		}
+		g("GdiFlush")
+		return call("GetForegroundWindow") == h
 	}
-	g("GdiFlush")
-	if call("GetForegroundWindow") != h {
-		return observation{Error: "Фокус Roblox потерян"}
+	if !refresh() {
+		return observation{Error: "Ошибка чтения кадра"}
 	}
 	f := frame{unsafe.Slice((*byte)(data), w*height*4), w, height}
 	// WebView receives only a status. The temporary bitmap dies on return.
@@ -95,7 +98,7 @@ func captureMenu(id string, previous uintptr, action string) observation {
 			r, g, b := f.color(x, y)
 			if r+g+b > 24 {
 				if id == "trunk" {
-					return trunkFrame(h, f, rect)
+					return trunkFrame(h, f, rect, refresh)
 				}
 				if id == "negotiate" {
 					return borderFrame(h, f, rect)
@@ -155,7 +158,7 @@ func trunkTick(key string, delay int, start bool) observation {
 	}
 	return r
 }
-func trunkFrame(h uintptr, f frame, rect [4]int32) observation {
+func trunkFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observation {
 	q := trunkRun
 	if q == nil {
 		return observation{Error: "Загрузка остановлена"}
@@ -166,7 +169,28 @@ func trunkFrame(h uintptr, f frame, rect [4]int32) observation {
 		return observation{Error: d.status}
 	}
 	if d.click != (image.Point{}) {
-		if reason := checkedInput(h, rect, target{point: d.click}); reason != "" {
+		t := target{point: d.click}
+		const moved = "Уточняю положение слота"
+		if q.stage == "bag" && q.pending == 0 {
+			t.beforeClick = func() string {
+				if !refresh() {
+					return "Не удалось проверить слот"
+				}
+				_, current := locate(f, "cargo")
+				if current != state {
+					return "Отсек закрыт или сменился"
+				}
+				if !q.slotReady(f, d.click) {
+					return moved
+				}
+				return ""
+			}
+		}
+		if reason := checkedInput(h, rect, t); reason != "" {
+			if reason == moved {
+				q.retarget(time.Now())
+				return observation{Window: h, State: moved}
+			}
 			return observation{Error: reason}
 		}
 	}

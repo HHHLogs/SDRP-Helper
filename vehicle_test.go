@@ -31,13 +31,13 @@ func TestVehicleCircuit(t *testing.T) {
 	now := time.Now()
 	for i, n := range []int{5, 6, 1, 2, 3, 4} {
 		l, state := vehicleRef(t, n)
-		for j := 0; j < 3; j++ {
+		for j := 0; j < 5; j++ {
 			d := r.frame(l, state, now)
 			if d.failed || d.done || j < 2 && i > 0 && d.click.X != 0 {
 				t.Fatal(n, j, d)
 			}
 			now = now.Add(250 * time.Millisecond)
-			if i == 0 {
+			if r.stage == "bag" {
 				break
 			}
 		}
@@ -127,6 +127,116 @@ func TestVehicleFullPanels(t *testing.T) {
 		}
 		if _, ok := f.panelGrid(1, n); !ok {
 			t.Error(n)
+		}
+	}
+}
+
+// Pan the front-left wheel under a fixed menu. The first click misses,
+// then the recorded backpack and packed wheel replace the empty slot.
+func TestVehicleMovingWheel(t *testing.T) {
+	base, state := vehicleRef(t, 3)
+	shift := func(dx int) layout {
+		out := base
+		out.pixels = append([]byte(nil), base.pixels...)
+		for y := 0; y < base.h; y++ {
+			start := y * base.w * 4
+			copy(out.pixels[start+dx*4:start+1450*4], base.pixels[start:start+(1450-dx)*4])
+		}
+		return out
+	}
+	now := time.Now()
+	r := vehicleRun{current: 2, pending: 3, visited: 2, deadline: now.Add(6 * time.Second)}
+	tick := func(l layout) decision {
+		now = now.Add(250 * time.Millisecond)
+		d := r.frame(l, state, now)
+		if d.failed || d.done {
+			t.Fatal(d)
+		}
+		return d
+	}
+	for _, dx := range []int{0, 0, 0, 40, 80, 120, 120} {
+		if d := tick(shift(dx)); d.click.X != 0 {
+			t.Fatal("clicked during pan", dx, d)
+		}
+	}
+	first := tick(shift(120))
+	if first.click.X == 0 || !r.slotReady(shift(120).frame, first.click) {
+		t.Fatal(first)
+	}
+	moved := shift(220)
+	if r.slotReady(moved.frame, first.click) {
+		t.Fatal("stale point accepted")
+	}
+	for i := 0; i < 6; i++ {
+		if d := tick(moved); d.click.X != 0 {
+			t.Fatal("premature retry", d)
+		}
+	}
+	retry := tick(moved)
+	if retry.click != first.click.Add(image.Pt(100, 0)) || !r.slotReady(moved.frame, retry.click) {
+		t.Fatal(first, retry)
+	}
+	patch := func(name string) {
+		src := still(t, "testdata/wheel"+name+".png")
+		origin := retry.click.Sub(image.Pt(173, 71))
+		for y := 0; y < src.h; y++ {
+			offset := ((origin.Y+y)*moved.w + origin.X) * 4
+			copy(moved.pixels[offset:offset+src.w*4], src.pixels[y*src.w*4:(y+1)*src.w*4])
+		}
+	}
+	patch("22")
+	if r.slotReady(moved.frame, retry.click) {
+		t.Fatal("would close backpack")
+	}
+	d := tick(moved)
+	if r.stage != "fill" || d.click.X == 0 || d.click == retry.click {
+		t.Fatal("box", d, r.stage)
+	}
+	patch("30")
+	if d = tick(moved); d.click.X != 0 {
+		t.Fatal("progress", d)
+	}
+	patch("41")
+	for i := 0; i < 3; i++ {
+		d = tick(moved)
+	}
+	next, _ := resolve(base, "cargo", "4")
+	if d.click != next.point || r.pending != 4 {
+		t.Fatal("no switch", d, r.pending)
+	}
+}
+
+func TestVehicleRetryBounds(t *testing.T) {
+	for _, mode := range []string{"closed", "selected", "backpack", "progress", "unknown"} {
+		now := time.Now()
+		q := loading{size: 1}
+		v := trunkView{}
+		v.cells[0] = vacant
+		v.centers[0] = image.Pt(50, 50)
+		q.step(v, now)
+		switch mode {
+		case "selected":
+			v.selected = 1
+		case "backpack":
+			v.backpack = true
+		case "progress":
+			v.red = 15
+		case "unknown":
+			v.cells[0] = unknown
+		}
+		clicks := 0
+		var d decision
+		for i := 1; i <= 40; i++ {
+			d = q.step(v, now.Add(time.Duration(i)*250*time.Millisecond))
+			if d.failed {
+				break
+			}
+			if d.click.X != 0 {
+				clicks++
+			}
+		}
+		if !d.failed || mode == "closed" && clicks != 2 || mode != "closed" && clicks != 0 {
+			t.Fatal(mode, clicks, d)
 		}
 	}
 }

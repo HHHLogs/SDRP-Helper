@@ -141,6 +141,11 @@ func sendTarget(h uintptr, t target) string {
 		}
 		// Do not click if the player moved away or the game locked the cursor.
 		time.Sleep(75 * time.Millisecond)
+		if t.beforeClick != nil {
+			if reason := t.beforeClick(); reason != "" {
+				return reason
+			}
+		}
 		actual, ok := cursor()
 		if !ok || abs(int(actual.X-p.X)) > 4 || abs(int(actual.Y-p.Y)) > 4 {
 			return "Курсор смещён или заблокирован"

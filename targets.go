@@ -10,8 +10,9 @@ import (
 // Each action has a fixed target in the matched panel, never an arbitrary
 // screen coordinate supplied by the renderer.
 type target struct {
-	point image.Point
-	key   byte
+	point       image.Point
+	key         byte
+	beforeClick func() string
 }
 
 func resolve(l layout, id, action string) (target, bool) {

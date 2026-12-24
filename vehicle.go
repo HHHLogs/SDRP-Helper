@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"image"
 	"strconv"
 	"strings"
 	"time"
@@ -16,9 +17,11 @@ type vehicleRun struct {
 	current, pending, visited int
 	deadline                  time.Time
 	confirmations             int
+	still                     int
 }
 
 func (r *vehicleRun) open(n int, now time.Time) {
+	r.still = 0
 	r.current = n
 	r.pending = 0
 	r.confirmations = 0
@@ -57,17 +60,77 @@ func (r *vehicleRun) frame(l layout, state string, now time.Time) decision {
 	if n != r.current {
 		return fail("Отсек сменился")
 	}
-	if r.grid.pitch == 0 {
-		if now.After(r.deadline) {
-			return fail("Не вижу ячейки отсека")
-		}
-		g, ok := l.frame.panelGrid(l.s, r.size)
-		if !ok {
-			return decision{status: fmt.Sprintf("Ищу ячейки · отсек %d", n)}
-		}
-		r.grid = g
+	// While the camera pans, the selected dot can stay fixed for several
+	// frames before the world-space slot stops moving. Validate the old
+	// anchor locally, only searching the whole frame when tracking is lost.
+	var v trunkView
+	if r.grid.pitch != 0 {
+		v = l.readPanel(r.grid, r.size)
 	}
-	return r.advance(l, l.readPanel(r.grid, r.size), now)
+	if r.stage != "fill" {
+		if r.stage == "bag" && now.After(r.bagDeadline()) {
+			return fail("Рюкзак не распознан")
+		}
+		if r.stage != "bag" && now.After(r.deadline) && r.still < 3 {
+			return fail("Положение слота не подтвердилось")
+		}
+		if r.grid.pitch == 0 || !r.tracked(v) {
+			r.still = 0
+			r.confirmations = 0
+			r.closed = 0
+			r.stable = 0
+			g, ok := l.frame.panelGrid(l.s, r.size)
+			if !ok {
+				r.grid = grid{}
+				return decision{status: fmt.Sprintf("Ищу ячейки · отсек %d", n)}
+			}
+			r.grid = g
+			v = l.readPanel(g, r.size)
+		}
+		if r.still < 3 {
+			r.still++
+		}
+		if r.still < 3 {
+			return decision{status: fmt.Sprintf("Жду остановки камеры · отсек %d", n)}
+		}
+	}
+	d := r.advance(l, v, now)
+	if r.stage == "choose" && r.still == 3 {
+		r.deadline = now.Add(6 * time.Second)
+	}
+	return d
+}
+
+func (r *vehicleRun) tracked(v trunkView) bool {
+	if v.red >= 9 {
+		return false
+	}
+	if r.stage == "bag" && v.backpack && v.selected == r.slot+1 {
+		return true
+	}
+	for _, state := range v.cells[:r.size] {
+		if state == unknown {
+			return false
+		}
+	}
+	return true
+}
+
+// Re-read the slot after the cursor glide, immediately before mouse down.
+func (r *vehicleRun) slotReady(f frame, click image.Point) bool {
+	v := f.readPanel(r.grid, r.size)
+	return v.red < 9 && v.cells[r.slot] == vacant && v.centers[r.slot] == click &&
+		((r.attempts == 1 && !(v.selected == r.slot+1 && v.backpack)) || (!v.backpack && v.selected == 0))
+}
+
+// A cancelled glide did not send DOWN. Keep the original bag deadline
+// but let the next stable location use the unspent click attempt.
+func (r *vehicleRun) retarget(now time.Time) {
+	r.attempts--
+	r.grid = grid{}
+	r.still = 0
+	r.closed = 0
+	r.retryAt = now
 }
 
 func (r *vehicleRun) advance(l layout, v trunkView, now time.Time) decision {
