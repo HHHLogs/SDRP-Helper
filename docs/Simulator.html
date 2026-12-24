@@ -639,7 +639,7 @@ canvas {
 }
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.9</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.10</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="choose">
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -701,7 +701,7 @@ const labels = {
   Error: "Ошибка",
 };
 const limits = {
-  delay: [50, 5000, 450],
+  delay: [50, 5000, 180],
   budget: [0, 10000, 500],
   target: [0, 10000, 300],
   stock: [0, 100, 8],
@@ -718,7 +718,7 @@ const validKey = (k) =>
   );
 const ids = Object.keys(catalog);
 function settings(raw = {}) {
-  const p = { panic: "Ctrl+Shift+X", hud: {} };
+  const p = { timingVersion: 2, panic: "Ctrl+Shift+X", hud: {} };
   function read(obj, names) {
     return Object.fromEntries(
       names.map((n) => {
@@ -736,6 +736,7 @@ function settings(raw = {}) {
       enabled: r?.enabled === true,
       notify: r?.notify !== false,
       ...read(r, ["delay", ...catalog[id].fields]),
+      ...(raw?.timingVersion == null && r?.delay === 450 ? { delay: 180 } : {}),
     };
   }
   const binds = [raw?.panic, ...ids.map((id) => raw?.[id]?.bind)];
@@ -857,7 +858,7 @@ class Session {
       return this.finish(r.Error ? "Stopped" : "Completed", r.Error || r.State);
     if (r.State !== this.note && r.State !== "Ожидание")
       this.update("Waiting", r.State, true);
-    this.later(180, () => this.negotiate(false));
+    this.later(125, () => this.negotiate(false));
   }
   async loadTrunk(start = true) {
     if (start) {
@@ -875,7 +876,7 @@ class Session {
     if (r.Error || r.Done)
       return this.finish(r.Done ? "Completed" : "Stopped", r.Error || r.State);
     if (r.State !== this.note) this.update("Waiting", r.State, true);
-    this.later(250, () => this.loadTrunk(false));
+    this.later(140, () => this.loadTrunk(false));
   }
   async checkBorder(token, windowID, action, before, tries = 0) {
     let r;
@@ -1432,7 +1433,7 @@ function select(role, live = false) {
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. Хелпер обойдёт все шесть точек. Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
+          "Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;
@@ -1456,6 +1457,37 @@ function select(role, live = false) {
   for (const id of list) {
     const el = $(id),
       m = app.mods[id];
+    if (id === "cargo" && app.observe && window.sdCompartments) {
+      const row = document.createElement("div");
+      row.className = "picker";
+      row.innerHTML =
+        '<span aria-live="polite"></span><button type="button">Сбросить отсеки</button>';
+      const reset = row.querySelector("button");
+      const label = row.querySelector("span");
+      let request = 0;
+      el.refreshProgress = async (clear = false) => {
+        const seq = ++request;
+        reset.disabled = active(m) || clear;
+        try {
+          const full = await window.sdCompartments(clear);
+          if (seq !== request) return;
+          const list = full.flatMap((done, i) => (done ? [i + 1] : []));
+          label.textContent = list.length
+            ? "Заполнены · " + list.join(", ")
+            : "Нет заполненных отсеков";
+        } catch {
+          warn("Не удалось обновить список отсеков");
+        } finally {
+          if (seq === request) reset.disabled = active(m);
+        }
+      };
+      reset.onclick = () => {
+        if (!active(m)) el.refreshProgress(true);
+      };
+      reset.title = "После смены машины или разгрузки";
+      el.querySelector(".picker").after(row);
+      el.refreshProgress();
+    }
     const picker = el.querySelector("select");
     if (picker)
       picker.onchange = () => {
@@ -1539,6 +1571,7 @@ function render(m) {
   const el = $(m.id),
     status = el.querySelector(".status"),
     box = el.querySelector(".scene");
+  el.refreshProgress?.();
   status.style.color = colors[m.state];
   status.textContent = app.observe && m.note ? m.note : labels[m.state];
   box.hidden = !m.open;
