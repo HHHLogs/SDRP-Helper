@@ -1,5 +1,13 @@
-RouteCore	ok	OK	3	1
-RouteCore	wall	OK	0	3
-RouteCore	npc	OK	0	1
-RouteCore	full	OK	0	1
-RouteCore	abort	OK	0	1
+RouteCore	ok	OK	14	5	130
+RouteCore	partial	OK	14	1	190
+RouteCore	full	OK	14	0	200
+RouteCore	wall	OK	0	0	200
+RouteCore	empty	OK	0	0	200
+RouteCore	menu	OK	0	0	185
+RouteCore	stalled	OK	0	0	185
+RouteCore	abort	OK	0	0	200
+Остановлено
+RBXLX Luau harness (Studio services simulated): K stop/resume; purchases	3,3,3,3,2	menus	5	filled	14	stationary car OK
+Two nonadjacent free slots filled without replacing occupied slots OK
+Остановлено
+Hidden loading panel stops before first slot OK

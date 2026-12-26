@@ -1,12 +1,14 @@
-# San Diego Helper 1.14
+# San Diego Helper 1.15
 
 Русскоязычное приложение для Windows 11 x64 с локальными сценариями San Diego Roleplay. Интерфейс мини-игр основан на восьми изображениях RobloxPlayerBeta_* из репозитория. Персонажи на экране выбора роли созданы для приложения.
 
-[Скачать установщик](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper-Setup.exe?v=1.14) · [Скачать EXE](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper.exe?v=1.14) · [Стенд](https://hhhlogs.github.io/SDRP-Helper/Simulator.html) · [Отчёт](TEST_REPORT.md)
+[Скачать установщик](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper-Setup.exe?v=1.15) · [Скачать EXE](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper.exe?v=1.15) · [Стенд](https://hhhlogs.github.io/SDRP-Helper/Simulator.html) · [Отчёт](TEST_REPORT.md)
 
 ## Auto Route · эксперимент в Roblox Studio
 
 [Инструкция по карте, записи и воспроизведению](AUTO_ROUTE.md) · [Скачать отдельный пример карты](https://hhhlogs.github.io/SDRP-Helper/AutoRoute.rbxlx)
+
+В версии 1.15 заново экспортируйте карту. Персонаж пешком ходит к продавцу за лампами и через меню заполняет шесть отсеков припаркованной машины до 14/14. Повторное нажатие бинда останавливает маршрут.
 
 Для управления из EXE откройте «Гражданский» → Auto Route, включите модуль, нажмите «Создать карту и открыть папку». Откройте персональный файл в Studio, разрешите HTTP Requests и начните Play. Дождитесь подключения и нажмите F11. Общая остановка — Ctrl+Shift+X. Публичный пример работает отдельно по K. Оба варианта создают площадку при запуске. Модуль предназначен только для собственного тестового места в Studio.
 
@@ -162,3 +164,5 @@ main_windows.go связывает WebView2 с треем, глобальным�
 ### Проверки Auto Route
 
 Выполните `go test -run TestRoute -v` для протокола, записи, ограничений и структуры карты. При установленном Luau CLI запустите `luau tests/route.luau`. Публичную карту можно собрать командой `EXPORT_PLACE="$PWD/AutoRoute.rbxlx" go test -count=1 -run TestRoutePlace .` в Bash. Для PowerShell задайте переменную `$env:EXPORT_PLACE` перед запуском Go. Все скрипты studio/*.luau встраиваются в EXE автоматически.
+
+Для совместной проверки скриптов из файла карты запустите `python3 tests/place.py AutoRoute.rbxlx` при наличии Luau CLI. Тест заменяет службы Studio и физику локальными моделями.
