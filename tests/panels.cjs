@@ -53,12 +53,10 @@ async function main() {
         await page.fill("#fleet input[type=search]", "Pulse");
         assert.equal(await page.locator(".model").count(), 1);
         await page.fill("#fleet input[type=search]", "");
-        await page
-          .locator(".showroom")
-          .screenshot({
-            path: "dist/garage.png",
-            style: "#hud,#island{visibility:hidden}",
-          });
+        await page.locator(".showroom").screenshot({
+          path: "dist/garage.png",
+          style: "#hud,#island{visibility:hidden}",
+        });
       }
       if (id === "storage") {
         await page.click("#storage .summary");
@@ -73,15 +71,33 @@ async function main() {
       });
       if (id === "storage") {
         assert.equal(await page.locator(".bins i").count(), 36);
-        await page
-          .locator(".armory")
-          .screenshot({
-            path: "dist/armory.png",
-            style: "#hud,#island{visibility:hidden}",
-          });
+        await page.locator(".armory").screenshot({
+          path: "dist/armory.png",
+          style: "#hud,#island{visibility:hidden}",
+        });
       }
       await page.click("#" + id + " .x");
     }
+    await page.click("#fuel .summary");
+    await page.check("#fuel [name=manual]");
+    await page.keyboard.press("F2");
+    const hold = page.locator(".pump button");
+    await hold.hover();
+    await page.mouse.down();
+    await page.waitForFunction(() => app.mods.fuel.data.value > 0);
+    await page.mouse.up();
+    const atRelease = await page.evaluate(() => app.mods.fuel.data.value);
+    await page.waitForTimeout(500);
+    assert.equal(
+      await page.evaluate(() => app.mods.fuel.data.value),
+      atRelease,
+    );
+    assert.equal(await page.evaluate(() => app.mods.fuel.state), "Waiting");
+    await page.mouse.down();
+    await page.waitForFunction(() => app.mods.fuel.state === "Completed");
+    await page.mouse.up();
+    console.log("Hold, release and resume OK");
+    await page.click("#fuel .x");
     await page.click("#hubOpen");
     await page.click("[data-tab=dev]");
     await page.getByText("Потеря соединения", { exact: true }).click();
