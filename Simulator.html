@@ -1238,7 +1238,7 @@ pre {
 }
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.15</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.16</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="onboard" hidden></section><section id="choose" hidden>
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -2735,13 +2735,12 @@ function routeOptions(raw = {}) {
   return {
     bind,
     enabled: !!raw.enabled,
-    Mode: raw.Mode === "record" ? "record" : "play",
-    Name: raw.Name || "",
-    title: raw.title || "",
-    Car: raw.Car === 2 ? 2 : 1,
-    NPC: raw.NPC === 2 ? 2 : 1,
-    Batch: raw.Batch || 3,
-    Delay: raw.Delay ?? 500,
+    playerVersion: 1,
+    Mode: raw.playerVersion && raw.Mode === "play" ? "play" : "record",
+    Name: raw.playerVersion ? raw.Name || "" : "",
+    title: raw.playerVersion ? raw.title || "" : "Маршрут 1",
+    Repeat: raw.Repeat || 1,
+    Clicks: !!raw.Clicks,
     Limit: raw.Limit || 300,
   };
 }
@@ -2788,50 +2787,53 @@ async function routeAction(action) {
       ? s.Percent + "%"
       : !r.enabled
         ? "Выключено"
-        : s.Connected
-          ? "На связи"
-          : "Жду Studio";
-  $("routeStage").textContent =
-    s.Error ||
-    (!s.Connected && r.enabled && !s.Success
-      ? "Запустите карту в Studio"
-      : s.Stage === "Жду карту Studio"
-        ? "Готово к запуску"
-        : s.Stage) ||
-    "Ожидание";
+        : s.Success
+          ? "Готово"
+          : "Жду бинд";
+  $("routeStage").textContent = s.Error || s.Stage || "Ожидание";
   $("routeMeta").textContent =
     elapsed((s.Seconds || 0) * 1000) +
-    " · " +
-    (s.Filled || 0) +
-    " / 14 мест · циклов " +
+    " · действий " +
+    (s.Count || 0) +
+    " · повторов " +
     (s.Cycles || 0);
-  $("routeBalance").textContent = s.Capacity
-    ? "Лампы в рюкзаке · " + s.Bag + "   /   Тестовые монеты · " + s.Coins
-    : "";
   $("routeBar").style.width = (s.Percent || 0) + "%";
-  $("routeFile").textContent = s.File || "";
-  $("routeMap").disabled = !r.enabled || s.Running;
   $("routeSettings").disabled = !!s.Running;
   const routes = JSON.stringify(s.Routes || []);
   if (routes !== routeList) {
     routeList = routes;
     const list = $("routeSelect");
-    list.replaceChildren(new Option("Без записи", ""));
+    list.replaceChildren(new Option("Выберите запись", ""));
     for (const path of s.Routes || [])
       list.add(
-        new Option(path.Name + " · " + path.Car + " → " + path.NPC, path.Name),
+        new Option(
+          path.Name +
+            " · " +
+            (path.Duration / 1000).toFixed(1) +
+            " с" +
+            (path.Clicks ? " · ЛКМ" : ""),
+          path.Name,
+        ),
       );
     list.value = r.Name;
     if (list.selectedIndex === -1) {
       list.selectedIndex = 0;
       r.Name = "";
     }
-    if (lastRoute?.Running && s.Success && r.Mode === "record") {
+    if (
+      s.Success &&
+      r.Mode === "record" &&
+      s.Routes?.some((t) => t.Name === r.title.trim())
+    ) {
       r.Name = r.title.trim();
       r.Mode = "play";
       list.value = r.Name;
       $("routeMode").value = r.Mode;
       save();
+    }
+    if (!s.Routes?.length && r.enabled && !s.Error) {
+      r.Mode = "record";
+      $("routeMode").value = r.Mode;
     }
     routeFields();
   }
@@ -2850,17 +2852,11 @@ function routeFields() {
   const recording = p.route.Mode === "record";
   $("routeRecord").hidden = !recording;
   $("routePlay").hidden = recording;
-  for (const k of ["Car", "NPC"]) {
-    const box = $("routeSettings").querySelector("[name=" + k + "]");
-    const path = JSON.parse(routeList || "[]").find(
-      (path) => path.Name === p.route.Name,
-    );
-    box.disabled = !recording && !!path;
-    box.value = box.disabled ? path[k] : p.route[k];
-  }
+  $("routeLoops").hidden = recording;
+  $("routeDelete").hidden = recording || !p.route.Name;
   $("routeHint").textContent = recording
-    ? "У автомобиля нажмите бинд, пройдите к продавцу и повторите бинд для сохранения."
-    : "Пешком к продавцу и обратно до заполнения 14 мест. Бинд в Studio запускает и останавливает цикл.";
+    ? "Встаньте у машины в San Diego. Нажмите бинд, пройдите маршрут и нажмите ещё раз для сохранения."
+    : "Вернитесь в исходную точку с тем же направлением камеры. Бинд запускает и останавливает повтор.";
 }
 function mountRoute() {
   const r = p.route;
@@ -2869,21 +2865,20 @@ function mountRoute() {
   $("desk").insertAdjacentHTML(
     "beforeend",
     `<article id="route"><div class="head">
- <button class="summary" aria-expanded="false"><span class="tile">${svg("route")}</span><span><b>Auto Route</b><small>Эксперимент · карта Roblox Studio</small></span></button>
+ <button class="summary" aria-expanded="false"><span class="tile">${svg("route")}</span><span><b>Auto Route</b><small>San Diego · запись и повтор</small></span></button>
  <span class="status">Выключено</span>${bindButton("route")}<input aria-label="Включить Auto Route" id="routeOn" type="checkbox" class="switch" ${r.enabled ? "checked" : ""}>
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
  <div class="drawer"><div><div class="routeBody"><div class="line"><b id="routeStage">Ожидание</b><span id="routeMeta"></span></div>
  <div class="bar"><div id="routeBar" style="width:0%"></div></div>
- <small id="routeBalance"></small><fieldset id="routeSettings">
+ <fieldset id="routeSettings">
  <label>Режим<select name="Mode" id="routeMode"><option value="play">Воспроизведение</option><option value="record">Запись</option></select></label>
- <label id="routePlay">Маршрут<select name="Name" id="routeSelect"><option value="">Без записи</option></select></label>
+ <label id="routePlay">Маршрут<select name="Name" id="routeSelect"><option value="">Выберите запись</option></select></label>
  <label id="routeRecord">Название<input name="title" maxlength="32" placeholder="Мой маршрут" value="${esc(r.title)}"></label>
- <label>Припаркованное авто<select name="Car"><option value="1">Авто 1</option><option value="2">Авто 2</option></select></label>
- <label>Магазин<select name="NPC"><option value="1">Продавец 1</option><option value="2">Продавец 2</option></select></label>
- ${num("Batch", "Ламп за покупку", 1, 14)}${num("Delay", "Пауза, мс", 0, 10000)}${num("Limit", "Лимит, с", 10, 3600)}
+ <div id="routeLoops">${num("Repeat", "Повторений", 1, 50)}</div>${num("Limit", "Лимит, с", 10, 3600)}
+ <label>Запись и повтор ЛКМ <input type="checkbox" class="switch" name="Clicks" ${r.Clicks ? "checked" : ""} style="width:43px"></label>
+ <button id="routeDelete">Удалить запись</button>
  </fieldset><p id="routeHint"></p>
- <button id="routeMap" disabled>Создать карту и открыть папку</button><p id="routeFile"></p>
- <small>Включите модуль и создайте карту. Откройте AutoRoute.rbxlx в Studio, разрешите HTTP Requests и нажмите Play. Карта содержит локальный ключ. Не публикуйте её.</small>
+ <small>WASD · Shift · пробел · E/F · ←/→. Сохраняйте ракурс. ПКМ, Esc и потеря фокуса отменяют маршрут. Включайте только с разрешения игры.</small>
  </div></div></div></article>`,
   );
   const el = $("route");
@@ -2895,7 +2890,7 @@ function mountRoute() {
       );
   };
   $("routeMode").value = r.Mode;
-  $("routeMeta").textContent = "00:00:00 · 0 / 14 мест";
+  $("routeMeta").textContent = "00:00:00 · действий 0";
   $("routeSettings").onchange = (e) => {
     const t = e.target;
     if (t.type === "number")
@@ -2903,11 +2898,25 @@ function mountRoute() {
         +t.max,
         Math.max(+t.min, Math.floor(+t.value)),
       );
-    else r[t.name] = ["Car", "NPC"].includes(t.name) ? +t.value : t.value;
+    else r[t.name] = t.type === "checkbox" ? t.checked : t.value;
+    if (t.name === "Mode" && r.Mode === "record" && r.title === r.Name) {
+      const routes = JSON.parse(routeList || "[]");
+      let n = 1;
+      while (routes.some((t) => t.Name === "Маршрут " + n)) n++;
+      el.querySelector("[name=title]").value = r.title = "Маршрут " + n;
+    }
+    $("routeDelete").textContent = "Удалить запись";
     routeFields();
     save();
   };
-  $("routeMap").onclick = () => routeAction("map");
+  $("routeDelete").onclick = (e) => {
+    if (e.target.textContent === "Удалить запись") {
+      e.target.textContent = "Подтвердить удаление";
+      return;
+    }
+    e.target.textContent = "Удалить запись";
+    routeAction("delete");
+  };
   $("routeOn").onchange = (e) => {
     r.enabled = e.target.checked;
     save();
