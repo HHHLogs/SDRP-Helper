@@ -950,3 +950,197 @@ pre {
 #hub nav button {
   padding: 9px 7px;
 }
+#fleet {
+  width: 100%;
+  min-width: 0;
+}
+.showroom,
+.pump,
+.armory {
+  background: #080709dd;
+  border: 2px solid #969597;
+  box-shadow: 0 0 0 3px #090809;
+  border-radius: 15px;
+  padding: 15px;
+  color: white;
+}
+.showroom {
+  margin-top: 18px;
+}
+.showroom .line {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.showroom input {
+  width: 145px;
+}
+.showroom select,
+.pump button {
+  background: linear-gradient(#5ef752, #0a960e);
+  color: white;
+  font-weight: 700;
+  text-shadow: 0 1px 3px black;
+  border: 1px solid #c4ffc0;
+  padding: 6px;
+  border-radius: 7px;
+}
+.showroom option {
+  color: #111;
+}
+.models {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  max-height: 412px;
+  overflow: auto;
+  margin-top: 14px;
+}
+.model {
+  position: relative;
+}
+.model button {
+  border-radius: 7px;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.model [data-index] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  background: linear-gradient(#120617, #500d41);
+  border: 1px solid #982080;
+}
+.gold [data-index] {
+  background: linear-gradient(#201505, #876012);
+  border-color: #d4a023;
+}
+.model [data-index][aria-pressed="true"] {
+  border-color: #55f19e;
+  box-shadow: inset 0 0 0 1px #55f19e;
+}
+.model sup,
+.model b {
+  display: block;
+  padding: 6px 29px 6px 7px;
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: black;
+}
+.model sup {
+  font-size: 10px;
+  background: none;
+  color: #ddd;
+}
+.model sup span,
+.bins span {
+  float: right;
+}
+.model svg {
+  display: block;
+  width: 100%;
+  height: 85px;
+  stroke: none;
+}
+.model [data-star],
+.model [data-del] {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  color: #777;
+  font-size: 21px;
+  width: 25px;
+  height: 26px;
+}
+.model [data-star][aria-pressed="true"] {
+  color: #ffce20;
+}
+.model [data-del] {
+  top: 0;
+  color: #eee;
+  font-size: 16px;
+}
+.pump {
+  width: 270px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.pump svg {
+  width: 28px;
+  height: 28px;
+}
+.pump > div {
+  border-radius: 10px;
+  background: linear-gradient(90deg, #33dd28 var(--pct), #eee var(--pct));
+  width: 186px;
+  text-align: center;
+  color: #090909;
+  font: bold 10px/14px Arial;
+}
+.pump button {
+  touch-action: none;
+  opacity: 1;
+  font-size: 13px;
+}
+.pump button:active {
+  filter: brightness(0.8);
+}
+.armory {
+  width: min(100%, 610px);
+  display: grid;
+  grid-template-columns: 58% 1fr;
+  gap: 16px;
+  font-size: 13px;
+}
+.armory > b {
+  grid-column: 1/-1;
+  font-size: 18px;
+}
+.bins {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 370px;
+}
+.bins section > div {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.bins i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: #9297a5aa;
+  border-radius: 7px;
+}
+.armory aside {
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  background: #191919;
+  border: 1px solid #aaa;
+  border-radius: 7px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.armory aside p {
+  border: 1px solid #aaa;
+  padding: 7px;
+  border-radius: 6px;
+  margin: 6px 0;
+}
+.armory progress {
+  width: 100%;
+  accent-color: #4de187;
+}
+.showroom select {
+  width: auto;
+}

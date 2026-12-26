@@ -168,12 +168,7 @@ function bindings() {
       .filter((id) => p.player && p[id].enabled)
       .map((id) => p[id].bind),
     ...ids
-      .filter(
-        (id) =>
-          catalog[id].role === app.role &&
-          p[id].enabled &&
-          !(app.observe && catalog[id].scene === "service"),
-      )
+      .filter((id) => catalog[id].role === app.role && p[id].enabled)
       .map((id) => p[id].bind),
   ];
 }
@@ -281,14 +276,14 @@ for (const ev of ["dragover", "drop"])
 const titles = {
   position: "Высота от верха, %",
   panels: "Отсеки",
-  level: "В баке, л",
-  liters: "Долить, л",
+  level: "В баке из 150",
+  liters: "Долить, ед.",
   price: "Цена за литр, $",
   spend: "Лимит, $",
   quantity: "Количество",
   capacity: "Вместимость",
-  used: "Занято",
-  supply: "Доступно",
+  used: "В шкафу",
+  supply: "В рюкзаке из 12",
   delay: "Задержка, мс",
   budget: "Лимит, $",
   target: "Порог NPC, $",
@@ -300,16 +295,19 @@ const titles = {
   opacity: "Непрозрачность, %",
 };
 function fields(id) {
+  if (app.observe && catalog[id].scene === "service")
+    return "Только наблюдение · без ввода";
   return Object.keys(p[id])
     .filter(
       (key) =>
         limits[key] &&
+        key !== "capacity" &&
         (!app.observe ||
           !["target", "stock", "full", "seconds", "panels"].includes(key)),
     )
     .map(
       (key) =>
-        `<label>${titles[key]}<input type="number" min="${limits[key][0]}" max="${limits[key][1]}" data-option="${id}" name="${key}" value="${p[id][key]}"></label>`,
+        `<label>${titles[key]}<input type="number" step="${key === "level" ? 0.001 : 1}" min="${limits[key][0]}" max="${limits[key][1]}" data-option="${id}" name="${key}" value="${p[id][key]}"></label>`,
     )
     .join("");
 }
@@ -320,7 +318,9 @@ document.addEventListener("change", (e) => {
   if (t.type === "checkbox") p[id][t.name] = t.checked;
   else {
     const n = t.valueAsNumber;
-    t.value = p[id][t.name] = Number.isInteger(n)
+    t.value = p[id][t.name] = (
+      t.name === "level" ? Number.isFinite(n) : Number.isInteger(n)
+    )
       ? Math.max(+t.min, Math.min(+t.max, n))
       : p[id][t.name];
   }
@@ -408,7 +408,7 @@ function actionPicker(id) {
 function card(id) {
   const c = catalog[id];
   return `<article id="${id}"><div class="head">
- <button class="summary" aria-expanded="false"><span class="tile">${svg(id)}</span><span><b>${c.name}</b><small>${c.desc}</small></span></button>
+ <button class="summary" aria-expanded="false"><span class="tile">${svg(id)}</span><span><b>${c.name}</b><small>${app.observe && id === "fuel" ? "Уровень по шкале · приблизительно" : app.observe && id === "garage" ? "Проверка окна Vehicle Spawner" : app.observe && id === "storage" ? "Проверка окна ARMORY" : c.desc}</small></span></button>
  <span class="status"></span>${bindButton(id)}
  <input aria-label="Включить ${c.name}" class="switch" type="checkbox" ${p[id].enabled ? "checked" : ""}>
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
@@ -428,11 +428,7 @@ function select(role, live = false) {
     $("desk").replaceChildren();
     return;
   }
-  const list = ids.filter(
-    (id) =>
-      catalog[id].role === role &&
-      !(app.observe && catalog[id].scene === "service"),
-  );
+  const list = ids.filter((id) => catalog[id].role === role);
   $("desk").innerHTML =
     `<div class="line"><h2>${roles[role]}</h2><button id="back">${svg("back")}Сменить роль</button></div>
  <p>Включите функцию и нажмите её горячую клавишу. Повторное нажатие остановит сценарий.</p>` +
@@ -467,6 +463,11 @@ function select(role, live = false) {
     }
   }
   fleet();
+  if ($("homeType"))
+    $("homeType").onchange = (e) => {
+      p.storage.capacity = +e.target.value;
+      save();
+    };
   if ($("item"))
     $("item").onchange = (e) => {
       p.storage.item = e.target.value.trim() || "Инструменты";
@@ -512,7 +513,7 @@ function select(role, live = false) {
       el.querySelector(".picker").after(row);
       el.refreshProgress();
     }
-    const picker = el.querySelector("select");
+    const picker = el.querySelector(".picker select");
     if (picker)
       picker.onchange = () => {
         if (active(m)) m.finish("Stopped");
@@ -573,12 +574,13 @@ async function choose(button) {
 const scenes = {
   service({ data: d, id, options: o }) {
     const v = d.value || 0;
-    const label =
-      id === "fuel"
-        ? "Топливо · " + (o.level + v) + " / 100 л · $" + v * o.price
-        : id === "storage"
-          ? "Занято " + (o.used + v) + " / " + o.capacity
-          : "Гараж";
+    if (id === "storage") {
+      const amount = o.out ? -v : v;
+      const cells = (title, n, max) =>
+        `<section><b>${title}<span>${n} / ${max}</span></b><div>${Array.from({ length: max }, (_, i) => `<i>${i < n ? svg("storage") : ""}</i>`).join("")}</div></section>`;
+      return `<div class="armory"><b>ARMORY</b><div class="bins">${cells("Locker", o.used + amount, o.capacity)}${cells("Backpack", o.supply - amount, 12)}</div><aside><b>${esc(o.item)}</b><p>Ammo　—</p><p>Type　—</p>${o.out ? "В рюкзак" : "В шкаф"} · ${v} / ${o.quantity}<progress max="${o.quantity}" value="${v}"></progress></aside></div>`;
+    }
+    const label = "Гараж";
     return `<div class="game"><b>${esc(d.label || label)}</b><p>${label}</p><div class="bar"><div style="width:${d.total ? (100 * v) / d.total : 0}%"></div></div></div>`;
   },
   keys({ data: d, id, state }) {
@@ -639,6 +641,43 @@ function render(m) {
     return;
   }
   box.dataset.slot = id === "cargo" && m.state === "Waiting" ? d.queue[0] : "";
+  if (id === "fuel") {
+    if (box.session !== d) {
+      box.session = d;
+      box.innerHTML = `<button class="x" aria-label="Закрыть окно">${svg("close")}</button><div class="pump">${svg("fuel")}<div><output></output></div><button>Hold to Refill</button></div><small></small>`;
+      box.querySelector(".x").onclick = () => m.close();
+      const btn = box.querySelector(".pump button");
+      if (m.options.manual) {
+        btn.onpointerdown = (e) => {
+          if (e.button === 0 && e.isPrimary) {
+            btn.setPointerCapture(e.pointerId);
+            d.hold?.();
+          }
+        };
+        btn.onpointerup =
+          btn.onlostpointercapture =
+          btn.onpointercancel =
+          btn.onblur =
+            () => d.release?.();
+        btn.onkeydown = (e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            d.hold?.();
+          }
+        };
+        btn.onkeyup = () => d.release?.();
+      }
+    }
+    const level = m.options.level + d.value;
+    const bar = box.querySelector("output");
+    bar.textContent = level.toFixed(3) + " / 150 Fuel";
+    bar.parentNode.style.setProperty("--pct", level / 1.5 + "%");
+    box.querySelector(".pump button").disabled =
+      !active(m) || !m.options.manual;
+    box.querySelector("small").textContent =
+      m.note || "Стенд · $" + (d.value * m.options.price).toFixed(2);
+    return;
+  }
   const body = scenes[catalog[id].scene](m);
   box.innerHTML = `<button class="x" aria-label="Закрыть окно">${svg("close")}</button>${body}<small>${esc(m.note || labels[m.state])}</small>`;
   for (const b of box.querySelectorAll("[data-do]"))

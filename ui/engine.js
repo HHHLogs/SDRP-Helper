@@ -81,14 +81,14 @@ const limits = {
   stock: [0, 100, 8],
   full: [0, 14, 0],
   panels: [1, 6, 6],
-  level: [0, 100, 30],
-  liters: [1, 100, 40],
+  level: [0, 150, 37.231],
+  liters: [1, 150, 40],
   price: [1, 1000, 4],
   spend: [0, 100000, 200],
-  quantity: [1, 999, 5],
-  capacity: [1, 999, 20],
-  used: [0, 999, 5],
-  supply: [0, 999, 12],
+  quantity: [1, 12, 5],
+  capacity: [6, 24, 6],
+  used: [0, 24, 0],
+  supply: [0, 12, 5],
   position: [5, 95, 50],
   seconds: [1, 60, 12],
   duration: [1, 10, 3],
@@ -116,7 +116,12 @@ function settings(raw = {}) {
       names.map((n) => {
         const [min, max, def] = limits[n],
           v = obj?.[n];
-        return [n, Number.isInteger(v) ? Math.max(min, Math.min(max, v)) : def];
+        return [
+          n,
+          (n === "level" ? Number.isFinite(v) : Number.isInteger(v))
+            ? Math.max(min, Math.min(max, v))
+            : def,
+        ];
       }),
     );
   }
@@ -138,10 +143,12 @@ function settings(raw = {}) {
     : [];
   p.event = raw?.event || null;
   p.system = { ...raw?.system };
+  p.fuel.manual = raw?.fuel?.manual === true;
   p.garage.cars = Array.isArray(raw?.garage?.cars)
     ? raw.garage.cars.slice(0, 24)
     : [];
   p.garage.car = raw?.garage?.car || "";
+  p.storage.capacity = raw?.storage?.capacity === 24 ? 24 : 6;
   p.storage.item = raw?.storage?.item || "Инструменты";
   p.storage.out = !!raw?.storage?.out;
   for (const [id, bind] of Object.entries(utilities))
@@ -318,8 +325,7 @@ class Session {
     this.cancel();
     this.open = false;
     this.data = null;
-    if (catalog[this.id].scene === "service")
-      return this.finish("Stopped", "Доступно в режиме разработчика");
+
     if (this.id === "hold")
       return this.finish("Error", "Нет образца удержания");
     if (this.id === "border" && this.action === "auto") return this.negotiate();
@@ -327,7 +333,8 @@ class Session {
     let windowID = 0,
       seen = "";
     const token = this.token;
-    const action = this.action,
+    const vehicle = catalog[this.id].scene === "service";
+    const action = vehicle ? "" : this.action,
       bind = this.cfg.bind;
     const start = this.app.clock.now();
     this.update("Waiting", "Поиск меню", true);
@@ -350,8 +357,13 @@ class Session {
       windowID = result.Window;
       if (seen && !result.State) return this.finish("Stopped", "Меню исчезло");
       if (result.State !== seen) {
+        const first = !seen;
         seen = result.State;
-        this.update("Running", action ? seen : "Просмотр · без ввода", true);
+        this.update(
+          "Running",
+          action || vehicle ? seen : "Просмотр · без ввода",
+          !vehicle || first,
+        );
       }
       if (action) {
         if (!seen) return this.finish("Stopped", "Меню не открыто");
@@ -517,21 +529,42 @@ function service(m, label, total, complete) {
 function refuel(m) {
   const o = m.options,
     d = m.data;
-  d.label = "Колонка · бак 100 л";
-  d.menu = { title: "Топливо", level: o.level, price: o.price };
-  d.total = Math.min(o.liters, 100 - o.level, Math.floor(o.spend / o.price));
+  d.total = Math.min(
+    o.liters,
+    +(150 - o.level).toFixed(3),
+    Math.floor(o.spend / o.price),
+  );
   d.value = 0;
   if (!d.total)
     return m.finish(
       "Stopped",
-      o.level === 100 ? "Бак полон" : "Недостаточный лимит",
+      o.level === 150 ? "Бак полон" : "Недостаточный лимит",
     );
-  service(
-    m,
-    d.label,
-    d.total,
-    "Заправлено " + d.total + " л · $" + d.total * o.price,
-  );
+  let held = false;
+  function pulse() {
+    d.value = Math.min(d.total, d.value + Math.ceil(d.total / 16));
+    if (d.value === d.total)
+      return m.finish(
+        "Completed",
+        "Заправлено " + d.value + " · $" + (d.value * o.price).toFixed(2),
+      );
+    m.update("Running");
+    m.later(o.delay, pulse);
+  }
+  d.hold = () => {
+    if (held || !active(m) || m.data !== d) return;
+    held = true;
+    m.update("Running");
+    m.later(o.delay, pulse);
+  };
+  d.release = () => {
+    if (!held || !active(m) || m.data !== d) return;
+    held = false;
+    m.cancel();
+    m.update("Waiting", "Удерживайте кнопку");
+  };
+  if (o.manual) m.update("Waiting", "Удерживайте кнопку");
+  else d.hold();
 }
 function garage(m) {
   const o = m.options;
@@ -545,9 +578,12 @@ function garage(m) {
 function storage(m) {
   const o = m.options;
   m.data.label = o.item + " · " + (o.out ? "из хранилища" : "в хранилище");
-  if (o.used > o.capacity || o.quantity > o.capacity - o.used)
+  if (
+    o.used > o.capacity ||
+    o.quantity > (o.out ? 12 - o.supply : o.capacity - o.used)
+  )
     return m.finish("Stopped", "Недостаточно места");
-  if (o.quantity > o.supply)
+  if (o.quantity > (o.out ? o.used : o.supply))
     return m.finish("Stopped", "Недостаточно предметов");
   service(m, m.data.label, o.quantity, "Перенесено · " + o.quantity);
 }

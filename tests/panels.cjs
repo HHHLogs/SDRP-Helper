@@ -49,12 +49,37 @@ async function main() {
         await page.fill("#fleet input", "Test car");
         await page.click("#fleet form button");
         await page.click("#fleet [data-star]");
+        await page.click("#examples");
+        await page.fill("#fleet input[type=search]", "Pulse");
+        assert.equal(await page.locator(".model").count(), 1);
+        await page.fill("#fleet input[type=search]", "");
+        await page
+          .locator(".showroom")
+          .screenshot({
+            path: "dist/garage.png",
+            style: "#hud,#island{visibility:hidden}",
+          });
+      }
+      if (id === "storage") {
+        await page.click("#storage .summary");
+        await page.selectOption("#homeType", "24");
+        await page.fill("#storage [name=used]", "22");
+        await page.fill("#storage [name=quantity]", "2");
       }
       await page.click("#" + id + " .head input");
       await page.keyboard.press(key);
       await page.waitForFunction((i) => app.mods[i].state === "Completed", id, {
         timeout: 12000,
       });
+      if (id === "storage") {
+        assert.equal(await page.locator(".bins i").count(), 36);
+        await page
+          .locator(".armory")
+          .screenshot({
+            path: "dist/armory.png",
+            style: "#hud,#island{visibility:hidden}",
+          });
+      }
       await page.click("#" + id + " .x");
     }
     await page.click("#hubOpen");
@@ -63,6 +88,7 @@ async function main() {
     assert.match(await page.textContent("#devLog"), /Потеря соединения/);
     await page.click("#hub .x");
     await page.reload();
+    assert.equal(await page.evaluate(() => p.storage.capacity), 24);
     assert.equal(await page.evaluate(() => p.garage.car), "Test car");
     assert.equal(await page.evaluate(() => p.garage.cars[0].star), true);
     assert.deepEqual(errors, []);

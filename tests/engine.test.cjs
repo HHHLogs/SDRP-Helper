@@ -358,7 +358,7 @@ test("fuel respects tank capacity and cost", () => {
   advance(4000);
   assert.equal(m.state, "Completed");
   assert.equal(m.data.value, 5);
-  m.cfg.level = 100;
+  m.cfg.level = 150;
   press();
   assert.equal(m.state, "Stopped");
 });
@@ -373,15 +373,19 @@ test("garage selection and favourite persist", () => {
   assert.deepEqual(settings(engine.p).garage.cars, m.cfg.cars);
 });
 test("storage checks capacity and inventory before transfer", () => {
-  const { m, press, advance } = setup("storage", { capacity: 10, used: 10 });
+  const { m, press, advance } = setup("storage", { capacity: 6, used: 6 });
   press();
   assert.equal(m.state, "Stopped");
   m.cfg.used = 1;
   m.cfg.supply = 0;
   press();
   assert.equal(m.state, "Stopped");
+  m.cfg.used = 6;
   m.cfg.supply = 12;
   m.cfg.out = true;
+  press();
+  assert.equal(m.state, "Stopped");
+  m.cfg.supply = 0;
   press();
   advance(4000);
   assert.equal(m.data.value, 5);
@@ -401,4 +405,59 @@ test("property records stay separate from panel shortcuts", () => {
   assert.equal(p.properties[0].name, "house");
   assert.equal(p.homes.bind, "Ctrl+Alt+U");
   assert.deepEqual(settings(p), p);
+});
+test("hold, release and resume at fractional tank level", () => {
+  const { m, press, advance } = setup("fuel", {
+    level: 147.231,
+    manual: true,
+    delay: 100,
+  });
+  press();
+  advance(1000);
+  assert.equal(m.data.value, 0);
+  m.data.hold();
+  advance(100);
+  m.data.release();
+  advance(900);
+  assert.equal(m.data.value, 1);
+  m.data.hold();
+  advance(500);
+  assert.equal(m.data.value, 2.769);
+  assert.equal(m.state, "Completed");
+  assert.equal(settings({ fuel: m.cfg }).fuel.level, 147.231);
+});
+test("vehicle menu observation never sends input", async () => {
+  for (const id of ["fuel", "garage", "storage"]) {
+    const { m, engine, press, advance } = setup(id);
+    let clicks = 0,
+      state = "Меню";
+    engine.observe = async () => ({ Window: 123, State: state });
+    engine.act = () => clicks++;
+    m.action = "plus";
+    press();
+    await Promise.resolve();
+    assert.equal(m.note, state);
+    state = "";
+    advance(500);
+    await Promise.resolve();
+    assert.equal(m.state, "Stopped");
+    assert.equal(clicks, 0);
+  }
+});
+test("penthouse 22/24 fits two items and rejects three", () => {
+  const { m, press, advance } = setup("storage", {
+    used: 22,
+    capacity: 24,
+    supply: 3,
+    quantity: 3,
+  });
+  press();
+  assert.equal(m.state, "Stopped");
+  assert.equal(m.data.value, undefined);
+  m.cfg.quantity = 2;
+  press();
+  advance(5000);
+  assert.equal(m.state, "Completed");
+  assert.equal(m.data.value, 2);
+  assert.equal(settings({ storage: m.cfg }).storage.capacity, 24);
 });

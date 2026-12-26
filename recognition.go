@@ -139,6 +139,9 @@ func recognize(f frame, id string) string {
 	return state
 }
 func locate(f frame, id string) (layout, string) {
+	if (id == "fuel" || id == "garage" || id == "storage") && f.w >= 480 && f.h >= 270 {
+		return f.vehicleMenu(id)
+	}
 	if f.w < 480 || f.h < 270 {
 		return layout{}, ""
 	}

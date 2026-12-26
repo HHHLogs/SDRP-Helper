@@ -455,41 +455,99 @@ function dev(c) {
     };
 }
 function serviceFields(id) {
+  if (app.observe) return "";
+  if (id === "fuel")
+    return `<label>Удерживать вручную<input data-option="fuel" class="switch" type="checkbox" name="manual" ${p.fuel.manual ? "checked" : ""}></label>`;
   if (id === "storage")
-    return `<label>Предмет<input id="item" maxlength="40" value="${esc(p.storage.item)}"></label><label>Направление<select id="direction"><option>В хранилище</option><option ${p.storage.out ? "selected" : ""}>Из хранилища</option></select></label>`;
+    return `<label>Жильё<select id="homeType"><option value="6">Квартира или дом · 6</option><option value="24" ${p.storage.capacity === 24 ? "selected" : ""}>Пентхаус · 24</option></select></label><label>Предмет<input id="item" maxlength="40" value="${esc(p.storage.item)}"></label><label>Направление<select id="direction"><option>В хранилище</option><option ${p.storage.out ? "selected" : ""}>Из хранилища</option></select></label>`;
   if (id === "garage") return '<div id="fleet"></div>';
   return "";
 }
+const showroom = [
+  ["Kawasako Shinobi H2", "#485760", "MOTORBIKE"],
+  ["Pulse X1", "#efffff", "MOTORBIKE"],
+  ["Astor Valkyra", "#8ce4ba", "SPORTS"],
+  ["Koenix Jeska", "#ff397f", "SPORTS"],
+  ["Biscione Tazzio", "#ff292f", "SPORTS"],
+  ["Velarri GP-01", "#ffffff", "SPORTS"],
+  ["Ladov Klassik", "#ce733b", "SEDAN"],
+  ["Luxen LFX", "#ffaa29", "SPORTS"],
+  ["Veylan V1", "#faa330", "SPORTS"],
+];
+function modelArt(v, i) {
+  const [, paint, type] = showroom.find((row) => row[0] === v.name) || [
+    "",
+    "#c5d9f6",
+    "CUSTOM",
+  ];
+  const bike = type === "MOTORBIKE",
+    sedan = type === "SEDAN";
+  const wheels = (bike ? [48, 149] : [42, 156])
+    .map(
+      (x) =>
+        `<circle cx="${x}" cy="65" r="${bike ? 21 : 16}" fill="#0a0c14" stroke="#373242"/><circle cx="${x}" cy="65" r="10" fill="#242937" stroke="#858a97" stroke-width="2"/><path d="M${x - 7} 59l14 12m0-12l-14 12" stroke="#788190" stroke-width="3"/>`,
+    )
+    .join("");
+  return `<sup>${i === 5 ? "LEGEND" : type === "CUSTOM" ? "CUSTOM" : "LIMITED"}<span>${type}</span></sup><svg viewBox="0 0 200 92" aria-hidden="true"><ellipse cx="100" cy="78" rx="90" ry="7" fill="#0006"/><g fill="${paint}">${bike ? `<path d="M48 65L72 20L97 61L150 65L112 36" fill="none" stroke="#758091" stroke-width="7"/><path d="M40 34L74 7L69 25L92 20L117 34L166 24L135 43L106 72H82L67 38Z"/><path d="M51 31L74 7L69 25Z M95 37L133 39L109 57Z" fill="#172132"/>` : `<path d="M9 68L14 47L56 39L88 19H131L158 36L185 42L191 63L172 69Z"/><path d="${sedan ? "M62 39L89 22H130L149 39Z" : "M56 42L93 22H127L146 35Z"}" fill="#162030"/><path d="M96 21L89 43" stroke="${paint}" stroke-width="4"/><path d="M60 56L141 44L107 64H62Z" fill="#0005"/><path d="M15 51L39 47L21 57Z" fill="white"/><path d="M182 45L189 50L177 52Z" fill="#fa363f"/>`}</g>${wheels}</svg>`;
+}
 function fleet() {
-  const g = p.garage,
-    el = $("fleet");
+  const el = $("fleet"),
+    g = p.garage;
   if (!el) return;
-  el.innerHTML = `<form><input placeholder="Название автомобиля" maxlength="40" required><button>Добавить</button></form>${g.cars.map((v, i) => `<div class="record"><button data-index="${i}" class="${v.name === g.car ? "chosen" : ""}">${esc(v.name)} · ${v.name === g.car ? "По умолчанию" : "Выбрать"}</button><button data-star="${i}">${v.star ? "В избранном" : "В избранное"}</button><button data-del="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}`;
+  el.innerHTML = `<form><input placeholder="Название автомобиля" maxlength="40" required><button>Добавить</button><button type="button" id="examples">Примеры со снимка</button></form><div class="showroom"><div class="line"><b>VEHICLE SPAWNER</b><input type="search" placeholder="Поиск машин…"><select aria-label="Сортировка"><option>Все</option><option>Избранное</option><option>А–Я</option></select></div><div class="models"></div></div>`;
+  const grid = el.querySelector(".models"),
+    q = el.querySelector("input[type=search]"),
+    sort = el.querySelector("select");
+  function draw() {
+    const rows = g.cars
+      .map((v, i) => ({ v, i }))
+      .filter(
+        ({ v }) =>
+          v.name.toLowerCase().includes(q.value.trim().toLowerCase()) &&
+          (sort.selectedIndex !== 1 || v.star),
+      );
+    if (sort.selectedIndex === 2)
+      rows.sort((a, b) => a.v.name.localeCompare(b.v.name));
+    grid.innerHTML =
+      rows
+        .map(({ v, i }) => {
+          const n = showroom.findIndex((row) => row[0] === v.name);
+          return `<div class="model ${n === 5 ? "gold" : ""}"><button data-index="${i}" aria-pressed="${v.name === g.car}">${modelArt(v, n)}<b>${esc(v.name)}</b></button><button data-star="${i}" aria-label="Избранное" aria-pressed="${!!v.star}">★</button><button data-del="${i}" aria-label="Удалить">×</button></div>`;
+        })
+        .join("") || "<p>Нет машин</p>";
+  }
+  function add(name, star = false) {
+    if (name && g.cars.length < 24 && !g.cars.some((v) => v.name === name)) {
+      g.cars.push({ name, star });
+      if (!g.car) g.car = name;
+    }
+  }
+  q.oninput = sort.onchange = draw;
   el.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
-    const name = e.target.querySelector("input").value.trim();
-    if (!name || g.cars.length >= 24 || g.cars.some((v) => v.name === name))
-      return;
-    g.cars.push({ name });
-    if (!g.car) g.car = name;
+    add(e.target.querySelector("input").value.trim());
+    e.target.reset();
+    q.value = "";
+    sort.selectedIndex = 0;
     save();
-    fleet();
+    draw();
   };
-  for (const b of el.querySelectorAll("[data-index],[data-star],[data-del]"))
-    b.onclick = () => {
-      const a = b.dataset;
-      if (a.index != null) g.car = g.cars[a.index].name;
-      if (a.star != null) {
-        const v = g.cars[a.star];
-        v.star = !v.star;
-        g.cars.sort((a, b) => Number(!!b.star) - Number(!!a.star));
-      }
-      if (a.del != null) {
-        g.cars.splice(+a.del, 1);
-        if (!g.cars.some((v) => v.name === g.car))
-          g.car = g.cars[0]?.name || "";
-      }
-      save();
-      fleet();
-    };
+  $("examples").onclick = () => {
+    showroom.forEach(([name], i) => add(name, i > 0 && i < 6));
+    save();
+    draw();
+  };
+  grid.onclick = (e) => {
+    const a = e.target.closest("button")?.dataset;
+    if (!a) return;
+    if (a.index != null) g.car = g.cars[a.index].name;
+    if (a.star != null) g.cars[a.star].star = !g.cars[a.star].star;
+    if (a.del != null) {
+      const [v] = g.cars.splice(+a.del, 1);
+      if (v.name === g.car) g.car = g.cars[0]?.name || "";
+    }
+    save();
+    draw();
+  };
+  draw();
 }
