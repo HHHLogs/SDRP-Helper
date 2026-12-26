@@ -8,7 +8,7 @@ import (
 type point struct{ X, Y int32 }
 
 // Win64 INPUT has an 8-byte header and a 32-byte union. These fields
-// map to MOUSEINPUT; for keyboard events DX holds wVk and Data holds dwFlags.
+// map to MOUSEINPUT; for keyboard events DX holds wVk and DY holds dwFlags.
 type winInput struct {
 	Kind, Pad                   uint32
 	DX, DY                      int32

@@ -72,7 +72,7 @@ func (w *walker) apply(s walkStep) string {
 		down := s.Mask&bit != 0
 		e := winInput{Kind: 1, DX: int32(v)}
 		if !down {
-			e.Data = 2
+			e.DY = 2 // KEYBDINPUT.dwFlags is at offset 4 within the INPUT union.
 		}
 		if v == 1 {
 			e = winInput{Flags: leftUp}
