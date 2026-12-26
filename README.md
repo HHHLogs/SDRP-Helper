@@ -1,8 +1,8 @@
-# San Diego Helper 1.16
+# San Diego Helper 1.17
 
 Русскоязычное приложение для Windows 11 x64 с локальными сценариями San Diego Roleplay. Интерфейс мини-игр основан на восьми изображениях RobloxPlayerBeta_* из репозитория. Персонажи на экране выбора роли созданы для приложения.
 
-[Скачать установщик](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper-Setup.exe?v=1.16) · [Скачать EXE](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper.exe?v=1.16) · [Стенд](https://hhhlogs.github.io/SDRP-Helper/Simulator.html) · [Отчёт](TEST_REPORT.md)
+[Скачать установщик](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper-Setup.exe?v=1.17) · [Скачать EXE](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper.exe?v=1.17) · [Стенд](https://hhhlogs.github.io/SDRP-Helper/Simulator.html) · [Отчёт](TEST_REPORT.md)
 
 ## Auto Route · San Diego Roleplay
 
