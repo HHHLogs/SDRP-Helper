@@ -167,6 +167,7 @@ func (f frame) readPanel(g grid, nslots int) trunkView {
 	if v.red >= 9 {
 		return v
 	}
+	withdrawal := f.withdrawal(g)
 	best := 0
 	for _, top := range []int{4, 3} {
 		var probe trunkView
@@ -186,12 +187,26 @@ func (f frame) readPanel(g grid, nslots int) trunkView {
 			}
 			if f.outline(p, g.pitch) {
 				probe.selected = i + 1
+				if withdrawal && (nslots == 1 || probe.cells[i] == unknown) {
+					if probe.cells[i] == unknown {
+						n++
+					}
+					probe.cells[i] = packed
+				}
 			}
 		}
 		if n > best {
 			v = probe
 			best = n
 		}
+		if nslots < 7 {
+			break
+		}
+	}
+	if withdrawal {
+		v.takeOut = true
+		v.backpack = true
+		return v
 	}
 	if best < min(nslots, 5) {
 		return v
@@ -230,7 +245,7 @@ func (f frame) smallGrid(base float64, n int) (grid, bool) {
 			for i := 0; i < n; i++ {
 				g := grid{c.at(-120+(n/2-i)*80, -80), pitch}
 				v := f.readPanel(g, n)
-				if n == 1 && !f.wheel(c) {
+				if n == 1 && !f.wheel(c) && !(v.backpack && v.selected == 1 && f.isolated(c)) {
 					continue
 				}
 				ok := true
@@ -264,6 +279,11 @@ func (f frame) wheel(c grid) bool {
 func (f frame) panelGrid(scale float64, n int) (grid, bool) {
 	var g grid
 	var ok bool
+	if n == 1 {
+		if selected, found := f.withdrawalWheel(int(math.Round(scale * 79))); found {
+			return selected, true
+		}
+	}
 	if n == 7 {
 		g, ok = f.findGrid(scale)
 	} else {

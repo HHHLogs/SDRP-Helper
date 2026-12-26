@@ -153,6 +153,19 @@ func locate(f frame, id string) (layout, string) {
 		return layout{}, ""
 	}
 	base := math.Min(float64(f.w)/1920, float64(f.h)/1080)
+	// A maximized Roblox client can retain the full-width UI scale when
+	// Windows reserves space for the title bar and taskbar.
+	if id == "cargo" && float64(f.w)/1920 > base && float64(f.w)/1920 <= base*1.12 {
+		s := float64(f.w) / 1920
+		for _, dx := range []float64{0, -1, 1, -2, 2, -3, 3} {
+			for _, dy := range []float64{0, 1, -1, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12} {
+				l := layout{f, float64(f.w) - 340*s + dx, float64(f.h)/2 - 160*s + dy, s}
+				if state := l.vehicle(); state != "" {
+					return l, state
+				}
+			}
+		}
+	}
 	// Game UI may scale separately from resolution. Search near the menu's
 	// normal anchor and slightly above/below it for windowed mode.
 	for _, factor := range []float64{1, .98, 1.02, .96, 1.04, .94, 1.06, .92, 1.08, .90, 1.10, .88, 1.12, .86, 1.14, .84, 1.16, .82, 1.18, .80, 1.20, .78, 1.22, .76, 1.24, .75, 1.25, 1.28, 1.30, 1.32, 1.34, 1.36, 1.38, 1.40, 1.42, 1.44, 1.46, 1.48, 1.50} {

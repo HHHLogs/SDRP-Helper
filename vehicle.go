@@ -286,5 +286,5 @@ func resolvePoint(l layout, n int) (image.Point, bool) {
 
 func (r *vehicleRun) itemReady(f frame, click image.Point) bool {
 	v := f.readPanel(r.grid, r.size)
-	return v.red < 9 && v.cells[r.slot] == vacant && v.selected == r.slot+1 && v.backpack && v.box == click
+	return !v.takeOut && v.red < 9 && v.cells[r.slot] == vacant && v.selected == r.slot+1 && v.backpack && v.box == click
 }

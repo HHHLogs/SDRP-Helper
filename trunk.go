@@ -15,12 +15,12 @@ const (
 )
 
 type trunkView struct {
-	red                 int
-	cells               [7]cell
-	centers             [7]image.Point
-	selected            int // one-based
-	backpack, uncertain bool
-	box                 image.Point
+	red                          int
+	cells                        [7]cell
+	centers                      [7]image.Point
+	selected                     int // one-based
+	backpack, uncertain, takeOut bool
+	box                          image.Point
 }
 type loading struct {
 	grid             grid
@@ -143,7 +143,7 @@ func (q *loading) step(v trunkView, now time.Time) decision {
 		} else {
 			q.closed = 0
 		}
-		if v.red >= 9 || v.cells[q.slot] == packed || !v.backpack || v.selected != q.slot+1 || now.Before(q.ready) {
+		if v.takeOut || v.red >= 9 || v.cells[q.slot] == packed || !v.backpack || v.selected != q.slot+1 || now.Before(q.ready) {
 			q.stable = 0
 			return decision{status: "Жду рюкзак"}
 		}
