@@ -18,6 +18,10 @@ func TestWindowsClickHoldDrag(t *testing.T) {
 		t.Fatal("window")
 	}
 	defer call("DestroyWindow", h)
+	// A bare STATIC returns HTTRANSPARENT. Give the drag a hit-testable client.
+	if call("CreateWindowExW", 0, uintptr(unsafe.Pointer(wide("BUTTON"))), uintptr(unsafe.Pointer(wide("Drag test"))), 0x50000000, 10, 10, 340, 140, h, 101, 0, 0) == 0 {
+		t.Fatal("drag surface")
+	}
 	call("ShowWindow", h, 5)
 	call("SetForegroundWindow", h)
 	call("UpdateWindow", h)
