@@ -1,3 +1,11 @@
+=== RUN   TestRouteWalk
+--- PASS: TestRouteWalk (0.01s)
+=== RUN   TestRouteWalkClickGuard
+--- PASS: TestRouteWalkClickGuard (0.00s)
+=== RUN   TestRouteWalkFinalPause
+--- PASS: TestRouteWalkFinalPause (0.00s)
+PASS
+ok  	sdrp	0.017s
 RouteCore	ok	OK	14	5	130
 RouteCore	partial	OK	14	1	190
 RouteCore	full	OK	14	0	200
