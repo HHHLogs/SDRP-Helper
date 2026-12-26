@@ -637,18 +637,337 @@ canvas {
 #desk > .line h2 {
   margin-right: auto;
 }
+dialog {
+  overflow: auto;
+  max-height: 92vh;
+  scrollbar-color: #484850 #151517;
+}
+#hub {
+  width: min(830px, 96%);
+  padding: 24px 28px 30px;
+}
+#hubOpen {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#hub nav,
+.buttons,
+.record,
+.option,
+#newHome,
+#fleet form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+#hub nav {
+  margin: 0 27px 24px 0;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 15px;
+}
+#hub nav button,
+.chosen {
+  font-size: 14px;
+  padding: 9px;
+  border-color: transparent;
+  background: none;
+}
+#hub .chosen,
+#fleet .chosen {
+  background: #ff30491a;
+  color: #ff6678;
+  border-color: #fb425255;
+}
+#onboard {
+  width: min(700px, 100%);
+  animation: enter 0.32s ease-out;
+}
+#onboard form {
+  background: linear-gradient(140deg, #22191e, #111116 58%);
+  border-radius: 23px;
+  padding: 34px;
+  border: 1px solid #ffffff18;
+  box-shadow: 0 18px 60px #0006;
+}
+#profileForm .eyebrow {
+  justify-content: start;
+  margin: 0 0 14px;
+}
+#profileForm p {
+  margin-bottom: 12px;
+}
+.formgrid,
+.metrics,
+.days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+  margin: 20px 0 24px;
+}
+.formgrid label {
+  justify-items: stretch;
+}
+.formgrid input,
+.formgrid input[type="number"],
+#tg input,
+select,
+output {
+  width: 100%;
+  border: 1px solid #ffffff18;
+  background: #0d0d12;
+  color: white;
+  border-radius: 10px;
+  padding: 11px;
+  font: inherit;
+  font-size: 15px;
+}
+output {
+  color: #ffcf68;
+}
+input:focus,
+select:focus {
+  outline: 1px solid #fe4155;
+  box-shadow: 0 0 16px #ff334419;
+}
+.metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.metrics div {
+  background: #101015;
+  border: 1px solid #ffffff10;
+  border-radius: 14px;
+  padding: 15px;
+}
+.metrics b {
+  display: block;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+}
+.record,
+.option {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.record select,
+#metric {
+  width: auto;
+}
+#tg label,
+#tg output,
+#pin,
+details {
+  display: block;
+  margin: 18px 0;
+}
+#tg input {
+  margin-top: 6px;
+}
+.plot {
+  display: flex;
+  align-items: end;
+  gap: 5px;
+  height: 82px;
+  padding: 10px 0 0;
+  margin-top: 8px;
+  background: repeating-linear-gradient(#ffffff10 0 1px, transparent 1px 22px);
+}
+.plot i {
+  display: block;
+  flex: 1;
+  max-width: 48px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(#ff6171, #d51e3744);
+}
+.days {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 6px;
+}
+.days button {
+  flex-direction: column;
+  background: #19402e;
+}
+.days button:disabled {
+  background: #0b0b11;
+}
+summary {
+  cursor: pointer;
+  color: #ff677a;
+}
+pre {
+  white-space: pre-wrap;
+  max-height: 200px;
+  overflow: auto;
+  color: #ccc;
+}
+#island {
+  position: fixed;
+  z-index: 2;
+  bottom: 10px;
+  left: 50%;
+  translate: -50% 0;
+  background: #121217f7;
+  box-shadow:
+    0 5px 30px #0009,
+    0 0 22px #ff354315;
+  border: 1px solid #ffffff24;
+  border-radius: 24px;
+  width: max-content;
+  max-width: 90vw;
+  overflow: hidden;
+}
+#island button {
+  font-size: 13px;
+  border: none;
+  background: none;
+  padding: 10px;
+}
+#pull {
+  width: 100%;
+}
+#pull span {
+  color: #c4bfc6;
+}
+#pull i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e1b042;
+  box-shadow: 0 0 9px #fda7;
+}
+#pull i.online {
+  background: #50e591;
+}
+#pull svg {
+  transform: rotate(180deg);
+  transition: transform 0.26s;
+}
+.expanded #pull svg {
+  transform: rotate(0);
+}
+#island > div {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s;
+}
+#island.expanded > div {
+  grid-template-rows: 1fr;
+}
+#island section {
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#island.expanded {
+  animation: droplet 0.4s ease-out;
+}
+@keyframes droplet {
+  45% {
+    transform: scale(0.98, 1.05);
+    border-radius: 34px;
+  }
+}
+.vehiclePlan {
+  position: relative;
+  width: 218px;
+  height: 114px;
+  margin: 10px auto;
+}
+.vehiclePlan:before {
+  content: "";
+  position: absolute;
+  inset: 24px 28px;
+  background: linear-gradient(
+    90deg,
+    #26272e 18%,
+    #41434e 19% 30%,
+    #191c25 31% 58%,
+    #535563 59% 72%,
+    #31323a 73%
+  );
+  border-radius: 15px 29px 29px 15px;
+  border: 2px solid #595a65;
+}
+.vehicle .dot {
+  width: 25px;
+  height: 25px;
+  font-size: 12px;
+}
+.vehiclePlan .dot {
+  position: absolute;
+  border-radius: 50%;
+}
+.vehiclePlan .dot:nth-child(1) {
+  top: 44px;
+}
+.vehiclePlan .dot:nth-child(2) {
+  left: 48px;
+}
+.vehiclePlan .dot:nth-child(3) {
+  right: 48px;
+}
+.vehiclePlan .dot:nth-child(4) {
+  right: 0;
+  top: 44px;
+}
+.vehiclePlan .dot:nth-child(5) {
+  right: 48px;
+  bottom: 0;
+}
+.vehiclePlan .dot:nth-child(6) {
+  left: 48px;
+  bottom: 0;
+}
+@media (max-width: 850px) {
+  header strong,
+  #info {
+    display: none;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #island {
+    left: 14px;
+    translate: 0;
+    max-width: 52vw;
+  }
+  #onboard form {
+    padding: 22px;
+  }
+  #desk .head {
+    gap: 10px;
+  }
+}
+#hud canvas {
+  display: block;
+  margin: 6px 0;
+}
+#profileForm,
+#content {
+  animation: enter 0.25s ease-out;
+}
+#hub nav button {
+  padding: 9px 7px;
+}
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.10</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.11</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
 <main>
-<section id="choose">
+<section id="onboard" hidden></section><section id="choose" hidden>
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
 <h1>Выберите роль</h1>
 <div id="roles"></div>
 </section>
 <section id="desk" hidden></section>
 </main>
-<footer><span id="info"></span><span class="grow"></span><button id="stop"></button></footer>
+<aside id="island" hidden></aside><dialog id="hub"></dialog><footer><span id="info"></span><span class="grow"></span><button id="stop"></button></footer>
 <dialog id="modal"></dialog>
 <div id="hud"></div><div role="alert" id="warning" hidden></div>
 <script>// Simulation and opt-in Windows sessions share an injected clock.
@@ -679,7 +998,34 @@ const catalog = {
     bind: "F8",
     run: cargo,
     scene: "cargo",
-    fields: ["stock", "full"],
+    fields: ["stock", "full", "panels"],
+  },
+  fuel: {
+    role: "civil",
+    name: "Заправка",
+    desc: "Объём и лимит расходов · стенд",
+    bind: "F2",
+    run: refuel,
+    scene: "service",
+    fields: ["level", "liters", "price", "spend"],
+  },
+  garage: {
+    role: "civil",
+    name: "Гараж",
+    desc: "Выбор автомобиля · стенд",
+    bind: "F3",
+    run: garage,
+    scene: "service",
+    fields: [],
+  },
+  storage: {
+    role: "civil",
+    name: "Хранилище",
+    desc: "Перенос предметов · стенд",
+    bind: "F4",
+    run: storage,
+    scene: "service",
+    fields: ["quantity", "capacity", "used", "supply"],
   },
   hold: {
     role: "police",
@@ -705,7 +1051,17 @@ const limits = {
   budget: [0, 10000, 500],
   target: [0, 10000, 300],
   stock: [0, 100, 8],
-  full: [0, 7, 0],
+  full: [0, 14, 0],
+  panels: [1, 6, 6],
+  level: [0, 100, 30],
+  liters: [1, 100, 40],
+  price: [1, 1000, 4],
+  spend: [0, 100000, 200],
+  quantity: [1, 999, 5],
+  capacity: [1, 999, 20],
+  used: [0, 999, 5],
+  supply: [0, 999, 12],
+  position: [5, 95, 50],
   seconds: [1, 60, 12],
   duration: [1, 10, 3],
   size: [75, 150, 100],
@@ -717,6 +1073,14 @@ const validKey = (k) =>
     k,
   );
 const ids = Object.keys(catalog);
+const utilities = {
+  profile: "Ctrl+Alt+P",
+  homes: "Ctrl+Alt+H",
+  season: "Ctrl+Alt+R",
+  monitor: "Ctrl+Alt+M",
+  bot: "Ctrl+Alt+T",
+};
+const allKeys = [...ids, ...Object.keys(utilities)];
 function settings(raw = {}) {
   const p = { timingVersion: 2, panic: "Ctrl+Shift+X", hud: {} };
   function read(obj, names) {
@@ -728,7 +1092,7 @@ function settings(raw = {}) {
       }),
     );
   }
-  p.hud = read(raw?.hud, ["duration", "size", "opacity"]);
+  p.hud = read(raw?.hud, ["duration", "size", "opacity", "position"]);
   for (const id of ids) {
     const r = raw?.[id];
     p[id] = {
@@ -739,10 +1103,28 @@ function settings(raw = {}) {
       ...(raw?.timingVersion == null && r?.delay === 450 ? { delay: 180 } : {}),
     };
   }
-  const binds = [raw?.panic, ...ids.map((id) => raw?.[id]?.bind)];
+  p.player = raw?.player || null;
+  p.history = Array.isArray(raw?.history) ? raw.history.slice(-60) : [];
+  p.properties = Array.isArray(raw?.properties)
+    ? raw.properties.slice(0, 30)
+    : [];
+  p.event = raw?.event || null;
+  p.system = { ...raw?.system };
+  p.garage.cars = Array.isArray(raw?.garage?.cars)
+    ? raw.garage.cars.slice(0, 24)
+    : [];
+  p.garage.car = raw?.garage?.car || "";
+  p.storage.item = raw?.storage?.item || "Инструменты";
+  p.storage.out = !!raw?.storage?.out;
+  for (const [id, bind] of Object.entries(utilities))
+    p[id] = { enabled: raw?.[id]?.enabled === true, bind };
+  const binds = [
+    raw?.panic || p.panic,
+    ...allKeys.map((id) => raw?.[id]?.bind || p[id].bind),
+  ];
   if (binds.every(validKey) && new Set(binds).size === binds.length) {
     p.panic = binds[0];
-    ids.forEach((id, i) => (p[id].bind = binds[i + 1]));
+    allKeys.forEach((id, i) => (p[id].bind = binds[i + 1]));
   }
   return p;
 }
@@ -908,6 +1290,8 @@ class Session {
     this.cancel();
     this.open = false;
     this.data = null;
+    if (catalog[this.id].scene === "service")
+      return this.finish("Stopped", "Доступно в режиме разработчика");
     if (this.id === "hold")
       return this.finish("Error", "Нет образца удержания");
     if (this.id === "border" && this.action === "auto") return this.negotiate();
@@ -1046,7 +1430,10 @@ function cargo(m) {
   const d = m.data,
     o = m.options;
   d.stock = o.stock;
-  d.slots = Array.from({ length: 7 }, (_, i) => (i < o.full ? 100 : 0));
+  d.sizes = [7, 1, 1, 3, 1, 1].slice(0, o.panels);
+  d.slots = Array.from({ length: d.sizes.reduce((a, b) => a + b) }, (_, i) =>
+    i < o.full ? 100 : 0,
+  );
   d.queue = d.slots.flatMap((p, i) => (p < 100 ? [i] : []));
   d.paused = false;
   d.progress = (slot, value) => {
@@ -1064,14 +1451,14 @@ function cargo(m) {
     const i = d.queue[0];
     d.progress(i, d.slots[i] + 10);
     if (m.state === "Waiting" && !d.paused)
-      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0]], pulse);
+      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0] % 7], pulse);
   }
   d.pause = () => {
     if (m.state !== "Waiting") return;
     d.paused = !d.paused;
     m.cancel();
     if (!d.paused)
-      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0]], pulse);
+      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0] % 7], pulse);
     m.update("Waiting");
   };
   function next() {
@@ -1080,14 +1467,566 @@ function cargo(m) {
     m.update("Running");
     m.later(o.delay, () => {
       m.update("Waiting");
-      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0]], pulse);
+      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0] % 7], pulse);
     });
   }
   next();
 }
+function service(m, label, total, complete) {
+  const d = m.data;
+  d.label = label;
+  d.value = 0;
+  d.total = total;
+  function pulse() {
+    d.value = Math.min(total, d.value + Math.ceil(total / 12));
+    if (d.value === total) return m.finish("Completed", complete);
+    m.update("Running");
+    m.later(m.options.delay, pulse);
+  }
+  m.update("Running");
+  m.later(m.options.delay, pulse);
+}
+function refuel(m) {
+  const o = m.options,
+    d = m.data;
+  d.label = "Колонка · бак 100 л";
+  d.menu = { title: "Топливо", level: o.level, price: o.price };
+  d.total = Math.min(o.liters, 100 - o.level, Math.floor(o.spend / o.price));
+  d.value = 0;
+  if (!d.total)
+    return m.finish(
+      "Stopped",
+      o.level === 100 ? "Бак полон" : "Недостаточный лимит",
+    );
+  service(
+    m,
+    d.label,
+    d.total,
+    "Заправлено " + d.total + " л · $" + d.total * o.price,
+  );
+}
+function garage(m) {
+  const o = m.options;
+  m.data.label = "Гараж";
+  m.later(o.delay, () => {
+    if (!o.car || !o.cars.some((c) => c.name === o.car))
+      return m.finish("Stopped", "Выберите автомобиль");
+    service(m, "Выезд · " + o.car, 1, "Автомобиль выдан");
+  });
+}
+function storage(m) {
+  const o = m.options;
+  m.data.label = o.item + " · " + (o.out ? "из хранилища" : "в хранилище");
+  if (o.used > o.capacity || o.quantity > o.capacity - o.used)
+    return m.finish("Stopped", "Недостаточно места");
+  if (o.quantity > o.supply)
+    return m.finish("Stopped", "Недостаточно предметов");
+  service(m, m.data.label, o.quantity, "Перенесено · " + o.quantity);
+}
 if (typeof module !== "undefined")
   module.exports = { Engine, settings, catalog, active, validKey };
+</script><script>// Local player notebook. Empty values are unknown, including undefined ratios.
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const stats = {
+  hours: "Часы в игре",
+  kills: "Убийства",
+  deaths: "Смерти",
+  arrests: "Аресты",
+  balance: "Баланс, $",
+};
+const kd = (v) =>
+  v.kills != null && v.deaths > 0 ? (v.kills / v.deaths).toFixed(2) : "—";
+const started = Date.now();
+const elapsed = (ms) =>
+  [
+    Math.floor(ms / 3600000),
+    Math.floor(ms / 60000) % 60,
+    Math.floor(ms / 1000) % 60,
+  ]
+    .map((x) => String(x).padStart(2, "0"))
+    .join(":");
+const tabs = {
+  profile: "Профиль",
+  homes: "Недвижимость",
+  season: "Награды",
+  monitor: "Монитор",
+  bot: "Telegram",
+  dev: "Стенд",
+};
+let currentTab = "",
+  latest = {},
+  isOpen = false,
+  monitorJob,
+  seasonJob,
+  devStatus = "",
+  pinned = false;
+function profileForm(el) {
+  const v = p.player || {};
+  el.innerHTML = `<form id="profileForm"><div class="eyebrow">SAN DIEGO　 /　 ПРОФИЛЬ</div><h2>${p.player ? "Изменить данные" : "Профиль игрока"}</h2><p>Укажите никнейм. Остальные поля можно оставить пустыми.</p>
+ <div class="formgrid"><label>Никнейм Roblox<input name="nick" maxlength="32" required pattern=".*\\S.*" value="${esc(v.nick)}" placeholder="Ваш никнейм"></label>
+ ${Object.entries(stats)
+   .map(
+     ([k, title]) =>
+       `<label>${title}<input type="number" name="${k}" min="0" max="999999999999" step="${k === "hours" ? 0.1 : 1}" value="${esc(v[k])}" placeholder="Нет данных"></label>`,
+   )
+   .join("")}
+ <label>Дополнительная статистика<input name="extra" maxlength="140" value="${esc(v.extra)}" placeholder="Например, количество побед"></label><label>Убийства / смерти<output id="ratio">${kd(v)}</output></label></div>
+ <div class="line"><small>Хранится на этом устройстве</small><button class="accent">${p.player ? "Сохранить" : "Создать профиль"} ${svg("arrow")}</button></div></form>`;
+  const form = $("profileForm");
+  const read = () => {
+    const data = Object.fromEntries(new FormData(form));
+    for (const k in stats) data[k] = data[k] === "" ? null : Number(data[k]);
+    return data;
+  };
+  form.oninput = () => ($("ratio").textContent = kd(read()));
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const first = !p.player;
+    p.player = read();
+    p.player.nick = p.player.nick.trim();
+    if (!p.player.nick) return;
+    p.history = [...p.history, { ...p.player, date: Date.now() }].slice(-60);
+    save();
+    launchHub();
+    sync();
+    if (!first) panel("profile");
+  };
+}
+function launchHub() {
+  $("onboard").hidden = !!p.player;
+  $("choose").hidden = !p.player || !!app.role;
+  $("island").hidden = $("hubOpen").hidden = !p.player;
+  if (!p.player) return profileForm($("onboard"));
+  $("onboard").replaceChildren();
+  $("hubOpen").textContent = p.player.nick;
+  $("hubOpen").onclick = () => panel("profile");
+  island();
+}
+function island() {
+  if (!p?.player || !app) return;
+  const running = Object.values(app.mods).filter(active);
+  $("island").innerHTML =
+    `<button id="pull" aria-expanded="${isOpen}"><i class="${latest.Active ? "online" : ""}"></i>Roblox · ${esc(latest.State || "Нет данных")}<span>${running.length} активно</span>${svg("down")}</button><div><section><button id="connect">Telegram · ${esc(latest.Telegram || "Выключен")}</button>${running.map((m) => `<button data-end="${m.id}">${catalog[m.id].name} ${svg("close")}</button>`).join("")}</section></div>`;
+  $("island").classList.toggle("expanded", isOpen);
+  $("pull").onclick = () => {
+    isOpen = !isOpen;
+    $("pull").setAttribute("aria-expanded", String(isOpen));
+    $("island").classList.toggle("expanded", isOpen);
+  };
+  $("connect").onclick = () => panel("bot");
+  for (const btn of $("island").querySelectorAll("[data-end]"))
+    btn.onclick = () => app.mods[btn.dataset.end].finish("Stopped");
+}
+function panel(tab) {
+  currentTab = tab;
+  const h = $("hub");
+  document.body.append($("warning"), $("hud"));
+  h.innerHTML = `<button class="x" aria-label="Закрыть">${svg("close")}</button><nav>${Object.entries(
+    tabs,
+  )
+    .map(
+      ([id, name]) =>
+        `<button data-tab="${id}" class="${id === tab ? "chosen" : ""}">${name}</button>`,
+    )
+    .join("")}</nav><section id="content"></section>`;
+  h.querySelector(".x").onclick = () => h.close();
+  h.onclose = () => {
+    currentTab = "";
+    cancelCapture();
+    document.body.append($("warning"), $("hud"));
+  };
+  h.append($("warning"), $("hud"));
+  for (const b of h.querySelectorAll("[data-tab]"))
+    b.onclick = () => panel(b.dataset.tab);
+  if (!h.open) h.showModal();
+  const c = $("content");
+  ({ profile, homes, season, monitor, bot, dev })[tab](c);
+}
+function profile(c) {
+  const v = p.player;
+  c.innerHTML = `<div class="line"><h2>${esc(v.nick)}</h2><button id="edit">Изменить</button></div><div class="metrics">${Object.entries(
+    { ...stats, kd: "K/D" },
+  )
+    .map(
+      ([k, name]) =>
+        `<div><small>${name}</small><b>${k === "kd" ? kd(v) : (v[k]?.toLocaleString("ru") ?? "Нет данных")}</b></div>`,
+    )
+    .join(
+      "",
+    )}</div><p>${esc(v.extra)}</p><p>Сессия Helper · <time id="session"></time></p>
+ <h3>История изменений</h3><select id="metric">${Object.entries(stats)
+   .map(([k, name]) => `<option value="${k}">${name}</option>`)
+   .join("")}</select><div id="plot"></div>`;
+  $("edit").onclick = () => profileForm(c);
+  const draw = () => {
+    const k = $("metric").value;
+    const vals = p.history.filter((x) => x[k] != null);
+    const max = Math.max(...vals.map((x) => x[k]), 1);
+    $("plot").innerHTML = vals.length
+      ? `<div class="plot">${vals.map((x) => `<i style="height:${Math.max(2, (100 * x[k]) / max)}%" title="${esc(x[k])}"></i>`).join("")}</div>${[
+          ...vals,
+        ]
+          .reverse()
+          .map(
+            (x) =>
+              `<div class="record">${new Date(x.date).toLocaleString("ru")}<b>${esc(x[k])}</b></div>`,
+          )
+          .join("")}`
+      : "Нет данных";
+  };
+  $("metric").onchange = draw;
+  draw();
+  clearTimeout(profile.timer);
+  const tick = () => {
+    if (!$("session")) return;
+    $("session").textContent = elapsed(Date.now() - started);
+    profile.timer = setTimeout(tick, 1000);
+  };
+  tick();
+}
+const states = ["Неизвестно", "Заспавнен", "Не заспавнен"];
+function homes(c) {
+  c.innerHTML = `<h2>Недвижимость</h2><p>Состояние отмечается вручную. После перезапуска оно снова неизвестно.</p>
+ <form id="newHome"><input required maxlength="42" placeholder="Название объекта"><button>Добавить</button></form>
+ ${p.properties.map((x, i) => `<div class="record">${esc(x.name)}<select data-house="${i}">${states.map((s, k) => `<option ${x.state === k ? "selected" : ""}>${s}</option>`).join("")}</select><button data-remove="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}
+ ${window.sdProperty ? `<button id="pin">${pinned ? "Скрыть оверлей" : "Показать поверх игры"}</button>` : ""}`;
+  const change = () => {
+    save();
+    homes(c);
+    drawHomes();
+  };
+  $("newHome").onsubmit = (e) => {
+    e.preventDefault();
+    const name = e.target.querySelector("input").value.trim();
+    if (name && p.properties.length < 30) {
+      p.properties.push({ name, state: 0 });
+      change();
+    }
+  };
+  for (const b of c.querySelectorAll("[data-house]"))
+    b.onchange = () => {
+      p.properties[b.dataset.house].state = b.selectedIndex;
+      change();
+    };
+  for (const b of c.querySelectorAll("[data-remove]"))
+    b.onclick = () => {
+      p.properties.splice(+b.dataset.remove, 1);
+      change();
+    };
+  if ($("pin"))
+    $("pin").onclick = () => {
+      pinned = !pinned;
+      homes(c);
+      drawHomes();
+    };
+}
+function drawHomes() {
+  if (!window.sdProperty) return;
+  if (!pinned || !p.properties.length) {
+    pinned = false;
+    return sdProperty("");
+  }
+  const c = document.createElement("canvas"),
+    ctx = c.getContext("2d");
+  c.width = 320;
+  c.height = 44 + Math.min(12, p.properties.length) * 27;
+  ctx.fillStyle = "#111116";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, c.width, c.height, 14);
+  ctx.fill();
+  ctx.fillStyle = "white";
+  ctx.font = "bold 15px Segoe UI";
+  ctx.fillText("Недвижимость · " + p.properties.length, 14, 25);
+  ctx.font = "14px Segoe UI";
+  p.properties.slice(0, 12).forEach((h, i) => {
+    ctx.fillStyle = "#eee";
+    ctx.fillText(h.name, 14, 51 + i * 27, 155);
+    ctx.fillStyle = ["#ffc755", "#42df98", "#ff5163"][h.state];
+    ctx.fillText(states[h.state], 178, 51 + i * 27, 130);
+  });
+  sdProperty(c.toDataURL().split(",")[1]);
+}
+function rewardTime(i) {
+  const start = new Date(p.event.start);
+  start.setDate(start.getDate() + i);
+  return start.getTime();
+}
+function season(c) {
+  const ev = p.event;
+  c.innerHTML = `<h2>${esc(ev?.name || "Зимние награды")}</h2><p>Личный календарь по местному времени. Получите награду в игре и отметьте её здесь.</p>
+ ${ev ? `<div id="calendar"></div><label><input type="checkbox" id="remind" ${ev.notify ? "checked" : ""}>Сообщать о доступности</label><h3>Получено</h3>${ev.days.map((x, i) => (x ? `<p>День ${i + 1} · ${new Date(x).toLocaleString("ru")}</p>` : "")).join("") || "Пока нет отметок"}` : ""}
+ <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="24" required></label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
+  $("newSeason").onsubmit = (e) => {
+    e.preventDefault();
+    const o = Object.fromEntries(new FormData(e.target));
+    p.event = {
+      name: o.name,
+      start: o.start,
+      days: Array(+o.count).fill(null),
+      notify: false,
+    };
+    save();
+    season(c);
+    scheduleRewards();
+  };
+  if (!ev) return;
+  $("remind").onchange = (e) => {
+    ev.notify = e.target.checked;
+    save();
+    scheduleRewards();
+  };
+  clearTimeout(season.timer);
+  function refresh() {
+    if (!$("calendar")) return;
+    const next = ev.days.findIndex((_, i) => rewardTime(i) > Date.now());
+    $("calendar").innerHTML =
+      `<p>${next < 0 ? "Все дни открыты" : "До следующей награды · " + elapsed(rewardTime(next) - Date.now())}</p><div class="days">${ev.days.map((v, i) => `<button data-day="${i}" ${v || rewardTime(i) > Date.now() ? "disabled" : ""}>${i + 1}<small>${v ? "Получено" : rewardTime(i) > Date.now() ? "Закрыто" : "Отметить"}</small></button>`).join("")}</div>`;
+    for (const b of $("calendar").querySelectorAll("button"))
+      b.onclick = () => {
+        ev.days[b.dataset.day] = Date.now();
+        save();
+        season(c);
+        scheduleRewards();
+      };
+    if (next >= 0) season.timer = setTimeout(refresh, 1000);
+  }
+  refresh();
+}
+function scheduleRewards() {
+  if (seasonJob) clock.clear(seasonJob);
+  const ev = p.event;
+  if (!ev?.notify) return;
+  let next = Infinity;
+  ev.days.forEach((x, i) => {
+    if (x) return;
+    const wait = rewardTime(i) - Date.now();
+    if (wait <= 0 && i > (ev.last ?? -1)) {
+      ev.last = i;
+      save();
+      hud("reward", "Доступна награда · день " + (i + 1), "Completed");
+    }
+    if (wait > 0) next = Math.min(wait, next);
+  });
+  if (isFinite(next))
+    seasonJob = clock.set(Math.min(60000, next), scheduleRewards);
+}
+function check(k, text) {
+  return `<label class="option"><input type="checkbox" data-pref="${k}" class="switch" ${p.system[k] ? "checked" : ""}>${text}</label>`;
+}
+function bindSystem(c) {
+  for (const input of c.querySelectorAll("[data-pref]"))
+    input.onchange = async () => {
+      const k = input.dataset.pref;
+      p.system[k] = input.checked;
+      if (k === "auto" || k === "tray") {
+        try {
+          await sdStartup(!!p.system.auto, !!p.system.tray);
+        } catch {
+          input.checked = p.system[k] = !input.checked;
+          warn("Автозапуск не изменён");
+        }
+      } else await startServices();
+      save();
+    };
+}
+async function startServices() {
+  if (!window.sdServices) return;
+  const generation = (startServices.generation =
+    (startServices.generation || 0) + 1);
+  const s = p.system;
+  if (monitorJob) clock.clear(monitorJob);
+  const error = await sdServices(
+    !!s.monitor,
+    !!s.eco,
+    !!s.telegram,
+    s.chat || "",
+  );
+  if (generation !== startServices.generation) return;
+  if (error) {
+    warn(error);
+    s.telegram = false;
+    save();
+    if (currentTab === "bot") panel("bot");
+    return startServices();
+  }
+  async function poll() {
+    const prev = latest.State;
+    const result = await sdSnapshot();
+    if (generation !== startServices.generation) return;
+    latest = result;
+    if (prev && prev !== latest.State && latest.State !== "Выключен")
+      hud(
+        "monitor",
+        latest.State,
+        latest.State === "Запущен" ? "Running" : "Stopped",
+      );
+    island();
+    showSnapshot();
+    if (s.monitor || s.telegram)
+      monitorJob = clock.set(s.eco ? 6000 : 2000, poll);
+  }
+  poll();
+}
+function showSnapshot() {
+  if ($("teleState"))
+    $("teleState").textContent = latest.Telegram || "Выключен";
+  if (!$("snapshot")) return;
+  $("snapshot").innerHTML = Object.entries({
+    Roblox: latest.State,
+    "Окно в фокусе": latest.Active == null ? "—" : latest.Active ? "Да" : "Нет",
+    Экран: latest.Screen,
+    Окно: latest.Window,
+    Меню: latest.Menu,
+    Сессия: latest.Duration,
+  })
+    .map(
+      ([name, value]) =>
+        `<div><small>${name}</small><b>${esc(value || "—")}</b></div>`,
+    )
+    .join("");
+}
+function monitor(c) {
+  c.innerHTML = `<h2>Roblox Monitor</h2><div id="snapshot" class="metrics"></div>${window.sdServices ? check("monitor", "Отслеживать Roblox") + check("eco", "Экономичный режим") + check("auto", "Запускать вместе с Windows") + check("tray", "При автозапуске сворачивать в трей") : "<p>Мониторинг процесса доступен в приложении Windows.</p>"}<p>При включённом Telegram мониторинг также работает. Сетевые ошибки видны только по заголовкам окон Roblox.</p><h3>Журнал событий</h3><pre id="logs"></pre>`;
+  bindSystem(c);
+  showSnapshot();
+  if (window.sdLogRead)
+    sdLogRead().then((s) => {
+      if ($("logs")) $("logs").textContent = s.slice(-3500) || "Нет событий";
+    });
+}
+window.botAnswer = (msg) => {
+  if ($("answer")) $("answer").textContent = msg;
+  $("tg")
+    ?.querySelectorAll("button")
+    .forEach((b) => (b.disabled = false));
+};
+function bot(c) {
+  c.innerHTML = `<h2>Telegram Monitor</h2><p id="teleState"></p><p>Используйте отдельного бота. Откройте личный чат с ним и отправьте /start. Команды доступны только в указанном чате.</p>`;
+  showSnapshot();
+  if (!window.sdTelegram) {
+    c.append("Настройка доступна в Windows. В браузере токены не принимаются.");
+    return;
+  }
+  c.insertAdjacentHTML(
+    "beforeend",
+    `<form id="tg" autocomplete="off"><label>Токен бота<input type="password" autocomplete="new-password" placeholder="Пусто — использовать сохранённый"></label><label>Chat ID<input value="${esc(p.system.chat)}" inputmode="numeric" required></label>
+ <div class="buttons"><button data-api="save" class="accent">Сохранить</button><button data-api="verify">Проверить</button><button data-api="test">Отправить тест</button><button data-api="delete" formnovalidate>Удалить токен</button></div><output id="answer"></output></form>
+ ${check("telegram", "Уведомления и команды бота")}<p>Токен зашифрован Windows. Для отправки нужен работающий ПК с интернетом. При выключенном ПК необходим внешний сервис.</p>`,
+  );
+  bindSystem(c);
+  $("tg").onsubmit = async (e) => {
+    e.preventDefault();
+    const [token, chat] = e.target.querySelectorAll("input");
+    const action = e.submitter.dataset.api;
+    const out = $("answer");
+    out.textContent = "Проверка…";
+    e.target.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    try {
+      const result = await sdTelegram(
+        action,
+        token.value.trim(),
+        chat.value.trim(),
+      );
+      if (!result) return;
+      window.botAnswer(result);
+      if (result === "Токен защищён Windows" || result === "Токен удалён") {
+        token.value = "";
+        p.system.chat = chat.value.trim();
+        if (action === "delete") {
+          p.system.telegram = false;
+          c.querySelector("[data-pref]").checked = false;
+        }
+        save();
+        await startServices();
+      }
+    } catch {
+      window.botAnswer("Ошибка подключения");
+    }
+  };
+}
+function dev(c) {
+  c.innerHTML = `<h2>Режим разработчика</h2><p>События стенда не отправляются в Telegram. Для проверки игровых функций выберите роль и запустите модуль по бинду в тестовом режиме.</p><div class="buttons">${["Запуск Roblox", "Вылет Roblox", "Потеря соединения", "Зависание", "Окно ошибки", "Награда доступна", "Закрытие окна"].map((x) => `<button>${x}</button>`).join("")}</div><pre id="devLog"></pre>`;
+  $("devLog").textContent = devStatus;
+  for (const b of c.querySelectorAll("button"))
+    b.onclick = () => {
+      const text = b.textContent;
+      if (
+        text === "Закрытие окна" ||
+        text === "Вылет Roblox" ||
+        text === "Потеря соединения"
+      )
+        for (const m of Object.values(app.mods))
+          if (active(m) && !app.observe) m.close();
+      devStatus = (
+        new Date().toLocaleTimeString() +
+        " · " +
+        text +
+        "\n" +
+        devStatus
+      ).slice(0, 2000);
+      $("devLog").textContent = devStatus;
+      hud(
+        text === "Награда доступна" ? "reward" : "monitor",
+        "Стенд · " + text,
+        text === "Запуск Roblox" || text === "Награда доступна"
+          ? "Completed"
+          : "Error",
+      );
+    };
+}
+function serviceFields(id) {
+  if (id === "storage")
+    return `<label>Предмет<input id="item" maxlength="40" value="${esc(p.storage.item)}"></label><label>Направление<select id="direction"><option>В хранилище</option><option ${p.storage.out ? "selected" : ""}>Из хранилища</option></select></label>`;
+  if (id === "garage") return '<div id="fleet"></div>';
+  return "";
+}
+function fleet() {
+  const g = p.garage,
+    el = $("fleet");
+  if (!el) return;
+  el.innerHTML = `<form><input placeholder="Название автомобиля" maxlength="40" required><button>Добавить</button></form>${g.cars.map((v, i) => `<div class="record"><button data-index="${i}" class="${v.name === g.car ? "chosen" : ""}">${esc(v.name)} · ${v.name === g.car ? "По умолчанию" : "Выбрать"}</button><button data-star="${i}">${v.star ? "В избранном" : "В избранное"}</button><button data-del="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}`;
+  el.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    const name = e.target.querySelector("input").value.trim();
+    if (!name || g.cars.length >= 24 || g.cars.some((v) => v.name === name))
+      return;
+    g.cars.push({ name });
+    if (!g.car) g.car = name;
+    save();
+    fleet();
+  };
+  for (const b of el.querySelectorAll("[data-index],[data-star],[data-del]"))
+    b.onclick = () => {
+      const a = b.dataset;
+      if (a.index != null) g.car = g.cars[a.index].name;
+      if (a.star != null) {
+        const v = g.cars[a.star];
+        v.star = !v.star;
+        g.cars.sort((a, b) => Number(!!b.star) - Number(!!a.star));
+      }
+      if (a.del != null) {
+        g.cars.splice(+a.del, 1);
+        if (!g.cars.some((v) => v.name === g.car))
+          g.car = g.cars[0]?.name || "";
+      }
+      save();
+      fleet();
+    };
+}
 </script><script>const paths = {
+  fuel: "M3 21h13M5 21V3h10v18M5 10h10M15 13h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V8l-4-4",
+  garage: "M2 21V8l10-6 10 6v13M6 21V10h12v11M6 14h12M6 18h12",
+  storage: "M2 4h20v5H2zM4 9v12h16V9M9 13h6",
+  monitor: "M2 3h20v14H2zM12 17v4M8 21h8M5 10h4l2-4 3 8 2-4h3",
+  reward:
+    "M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8Q1 6 7 3Q11 1 12 8Q23 6 17 3Q13 1 12 8",
   prefs:
     "M10 2h4l1 3 2 .9 3-.6 2 3.5-2 2.3v2l2 2.3-2 3.5-3-.6-2 1-1 3h-4l-1-3-2-1-3 .6-2-3.5 2-2.3v-2L2 8.8l2-3.5 3 .6L9 5Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0",
   civil: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-4 8-4t8 4v2",
@@ -1174,27 +2113,65 @@ function hud(id, note, state) {
   ctx.restore();
   ctx.fillStyle = "white";
   ctx.font = 'bold 16px "Segoe UI", sans-serif';
-  ctx.fillText(catalog[id]?.name || "San Diego Helper", 54, 33);
+  ctx.fillText(
+    catalog[id]?.name ||
+      { monitor: "Roblox Monitor", reward: "Награды" }[id] ||
+      "San Diego Helper",
+    54,
+    33,
+  );
   ctx.fillStyle = color;
   ctx.font = '14px "Segoe UI", sans-serif';
   ctx.fillText(note, 54, 54, 212);
   ctx.beginPath();
   ctx.arc(263, 26, 4, 0, 7);
   ctx.fill();
-  if (host)
-    return sdHud(
-      c.toDataURL().split(",")[1],
-      p.hud.duration * 1000,
-      p.hud.opacity,
-    );
-  $("hud").replaceChildren(c);
+  const progress = app?.mods[id]?.data;
+  if (progress?.total > 0) {
+    ctx.fillRect(54, 63, (202 * progress.value) / progress.total, 3);
+  }
+  if (host) return enqueueHud(id, c);
+  $("hud").style.top = p.hud.position + "%";
+  $("hud")
+    .querySelector("[data-kind=" + id + "]")
+    ?.remove();
+  c.dataset.kind = id;
+  $("hud").prepend(c);
+  while ($("hud").children.length > 3) $("hud").lastChild.remove();
   c.style.opacity = p.hud.opacity / 100;
-  clearTimeout(hudTimer);
+
   hudTimer = setTimeout(() => {
     c.style.opacity = 0;
     c.style.translate = "-100%";
     setTimeout(() => c.remove(), 240);
   }, p.hud.duration * 1000);
+}
+let stack = [];
+function enqueueHud(id, canvas) {
+  stack = [
+    { id, canvas, until: Date.now() + p.hud.duration * 1000 },
+    ...stack.filter((x) => x.id !== id),
+  ].slice(0, 3);
+  const sheet = document.createElement("canvas");
+  sheet.width = canvas.width;
+  sheet.height = (canvas.height + 6) * stack.length;
+  const ctx = sheet.getContext("2d");
+  stack = stack.filter((x) => x.until > Date.now());
+  stack.forEach((v, i) =>
+    ctx.drawImage(
+      v.canvas,
+      0,
+      (canvas.height + 6) * i,
+      canvas.width,
+      canvas.height,
+    ),
+  );
+  return sdHud(
+    sheet.toDataURL().split(",")[1],
+    p.hud.duration * 1000,
+    p.hud.opacity,
+    p.hud.position,
+  );
 }
 function save() {
   const data = JSON.stringify(p);
@@ -1209,8 +2186,16 @@ function save() {
 function bindings() {
   return [
     p.panic,
+    ...Object.keys(utilities)
+      .filter((id) => p.player && p[id].enabled)
+      .map((id) => p[id].bind),
     ...ids
-      .filter((id) => catalog[id].role === app.role && p[id].enabled)
+      .filter(
+        (id) =>
+          catalog[id].role === app.role &&
+          p[id].enabled &&
+          !(app.observe && catalog[id].scene === "service"),
+      )
       .map((id) => p[id].bind),
   ];
 }
@@ -1245,7 +2230,23 @@ window.hot = (key) => {
     } else assign(key);
     return;
   }
-  app.hotkey(key);
+  const page = Object.keys(utilities).find(
+    (id) => p[id].enabled && p[id].bind === key,
+  );
+  if (page && p.player) {
+    if ($("modal").open) $("modal").close();
+    if ($("hub").open && currentTab === page) $("hub").close();
+    else {
+      window.sdShow?.();
+      panel(page);
+    }
+    return;
+  }
+  if (key === p.panic) {
+    pinned = false;
+    drawHomes();
+  }
+  if (p.player || key === p.panic) app.hotkey(key);
 };
 async function assign(k) {
   const { id, btn, old } = capture;
@@ -1255,7 +2256,7 @@ async function assign(k) {
     return warn(
       "Доступны A–Z, 0–9, F1–F11, Home, End, Insert и Pause с Ctrl, Alt, Shift",
     );
-  if ([p.panic, ...ids.map((i) => p[i].bind)].includes(k))
+  if ([p.panic, ...allKeys.map((i) => p[i].bind)].includes(k))
     return warn("Сочетание уже назначено");
   const o = id === "panic" ? p : p[id],
     field = id === "panic" ? "panic" : "bind";
@@ -1300,6 +2301,16 @@ document.addEventListener("click", (e) => {
 for (const ev of ["dragover", "drop"])
   document.addEventListener(ev, (e) => e.preventDefault());
 const titles = {
+  position: "Высота от верха, %",
+  panels: "Отсеки",
+  level: "В баке, л",
+  liters: "Долить, л",
+  price: "Цена за литр, $",
+  spend: "Лимит, $",
+  quantity: "Количество",
+  capacity: "Вместимость",
+  used: "Занято",
+  supply: "Доступно",
   delay: "Задержка, мс",
   budget: "Лимит, $",
   target: "Порог NPC, $",
@@ -1315,7 +2326,8 @@ function fields(id) {
     .filter(
       (key) =>
         limits[key] &&
-        (!app.observe || !["target", "stock", "full", "seconds"].includes(key)),
+        (!app.observe ||
+          !["target", "stock", "full", "seconds", "panels"].includes(key)),
     )
     .map(
       (key) =>
@@ -1340,9 +2352,22 @@ function preferences() {
   const modal = $("modal");
   modal.innerHTML = `<button class="x" aria-label="Закрыть">${svg("close")}</button><h2>Настройки</h2>
  <div class="line">Экстренная остановка ${bindButton("panic")}</div>
- <h3>Уведомления HUD</h3><div class="inputs">${fields("hud")}</div>
+ <details><summary>Быстрый доступ к разделам</summary>${Object.keys(utilities)
+   .map(
+     (id) =>
+       `<div class="record">${tabs[id]} ${bindButton(id)}<input class="switch" type="checkbox" data-short="${id}" ${p[id].enabled ? "checked" : ""}></div>`,
+   )
+   .join(
+     "",
+   )}</details><h3>Уведомления HUD</h3><div class="inputs">${fields("hud")}</div>
  <button class="accent" id="preview">Проверить HUD</button>
  ${typeof window.sdProbe === "function" ? '<button id="probe">Проверить клик</button><p id="probeResult" role="status">Откроется тестовая кнопка. Не двигайте мышь во время проверки.</p>' : ""}<p>Настройки сохраняются автоматически. Для назначения клавиш используйте латинские буквы, цифры или F1–F11.</p>`;
+  for (const b of modal.querySelectorAll("[data-short]"))
+    b.onchange = () => {
+      p[b.dataset.short].enabled = b.checked;
+      sync();
+      save();
+    };
   modal.querySelector(".x").onclick = () => modal.close();
   modal.append($("warning"), $("hud"));
   modal.onclose = () => {
@@ -1376,7 +2401,13 @@ function footer() {
   $("stop").innerHTML = svg("panic") + "Стоп всем <kbd>" + p.panic + "</kbd>";
 }
 function actionPicker(id) {
-  if (!app.observe || !window.sdAct || id === "hold") return "";
+  if (
+    catalog[id].scene === "service" ||
+    !app.observe ||
+    !window.sdAct ||
+    id === "hold"
+  )
+    return "";
   const choices =
     id === "free"
       ? [["letter", "Нажать букву"]]
@@ -1403,7 +2434,7 @@ function card(id) {
  <span class="status"></span>${bindButton(id)}
  <input aria-label="Включить ${c.name}" class="switch" type="checkbox" ${p[id].enabled ? "checked" : ""}>
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
- <div class="drawer"><div><div class="inputs">${fields(id)}<label>Уведомления<input data-option="${id}" class="switch" type="checkbox" name="notify" ${p[id].notify ? "checked" : ""}></label></div></div></div>
+ <div class="drawer"><div><div class="inputs">${fields(id)}${serviceFields(id)}<label>Уведомления<input data-option="${id}" class="switch" type="checkbox" name="notify" ${p[id].notify ? "checked" : ""}></label></div></div></div>
  ${actionPicker(id)}<div class="scene" hidden></div></article>`;
 }
 function select(role, live = false) {
@@ -1419,7 +2450,11 @@ function select(role, live = false) {
     $("desk").replaceChildren();
     return;
   }
-  const list = ids.filter((id) => catalog[id].role === role);
+  const list = ids.filter(
+    (id) =>
+      catalog[id].role === role &&
+      !(app.observe && catalog[id].scene === "service"),
+  );
   $("desk").innerHTML =
     `<div class="line"><h2>${roles[role]}</h2><button id="back">${svg("back")}Сменить роль</button></div>
  <p>Включите функцию и нажмите её горячую клавишу. Повторное нажатие остановит сценарий.</p>` +
@@ -1453,6 +2488,17 @@ function select(role, live = false) {
       btn.before(enter);
     }
   }
+  fleet();
+  if ($("item"))
+    $("item").onchange = (e) => {
+      p.storage.item = e.target.value.trim() || "Инструменты";
+      save();
+    };
+  if ($("direction"))
+    $("direction").onchange = (e) => {
+      p.storage.out = !!e.target.selectedIndex;
+      save();
+    };
   $("back").onclick = () => select(null);
   for (const id of list) {
     const el = $(id),
@@ -1547,6 +2593,16 @@ async function choose(button) {
     el.getAnimations().forEach((x) => x.cancel());
 }
 const scenes = {
+  service({ data: d, id, options: o }) {
+    const v = d.value || 0;
+    const label =
+      id === "fuel"
+        ? "Топливо · " + (o.level + v) + " / 100 л · $" + v * o.price
+        : id === "storage"
+          ? "Занято " + (o.used + v) + " / " + o.capacity
+          : "Гараж";
+    return `<div class="game"><b>${esc(d.label || label)}</b><p>${label}</p><div class="bar"><div style="width:${d.total ? (100 * v) / d.total : 0}%"></div></div></div>`;
+  },
   keys({ data: d, id, state }) {
     const run = active({ state });
     return `<div class="game"><strong>${id === "free" ? "Break free" : "Удержание"}</strong><time>${(Math.max(0, Math.ceil((d.end - Date.now()) / 100)) / 10).toFixed(1)} с</time><div class="letters">${
@@ -1561,12 +2617,22 @@ const scenes = {
     return `<div class="npc"><div class="license"><i>California</i> DRIVER LICENSE<hr>CLASS C　 /　 SAN DIEGO<br>ROLEPLAY　•　TEST</div><b>${d.reply}</b><div class="offer"><button data-do="minus">−</button><strong>$${d.amount}</strong><button data-do="plus">+</button><button class="accent" data-do="offer">Предложить</button></div></div>`;
   },
   cargo({ data: d }) {
-    return `<div class="inventory"><b>El Diablo Box · ${d.stock}</b><p>${d.queue.length ? "Слот " + (d.queue[0] + 1) + " из 7" : "Очередь пуста"}</p>
+    return `<div class="inventory"><b>El Diablo Box · ${d.stock}</b><p>${d.queue.length ? "Слот " + (d.queue[0] + 1) + " из " + d.slots.length : "Очередь пуста"}</p>
  <button data-do="pause">${d.paused ? "Продолжить" : "Пауза"}</button> <button data-do="fail">Сбой</button></div>
- <div class="game vehicle"><b>Багажник</b><div class="map">${d.slots.map((v, i) => `<span class="dot ${v === 100 ? "done" : i === d.queue[0] ? "next" : ""}">${v === 100 ? "✓" : i + 1}</span>`).join("")}</div><div class="bar"><div style="width:${d.slots[d.queue[0]] ?? 100}%"></div></div></div>`;
+ <div class="game vehicle"><b>Скрытые отсеки</b><div class="vehiclePlan">${d.sizes
+   .map((size, i) => {
+     const a = d.sizes.slice(0, i).reduce((sum, n) => sum + n, 0);
+     return `<span class="dot ${d.slots.slice(a, a + size).every((x) => x === 100) ? "done" : d.queue[0] >= a && d.queue[0] < a + size ? "next" : ""}">${i + 1}</span>`;
+   })
+   .join(
+     "",
+   )}</div><div class="map">${d.slots.map((v, i) => `<span class="dot ${v === 100 ? "done" : i === d.queue[0] ? "next" : ""}">${v === 100 ? "✓" : i + 1}</span>`).join("")}</div><div class="bar"><div style="width:${d.slots[d.queue[0]] ?? 100}%"></div></div></div>`;
   },
 };
 function render(m) {
+  island();
+  if (m && (m.state === "Error" || (m.state === "Stopped" && m.note)))
+    window.sdLog?.(catalog[m.id].name + " · " + m.note);
   if (!m || !$(m.id)) return;
   const el = $(m.id),
     status = el.querySelector(".status"),
@@ -1596,7 +2662,7 @@ function render(m) {
   }
   box.dataset.slot = id === "cargo" && m.state === "Waiting" ? d.queue[0] : "";
   const body = scenes[catalog[id].scene](m);
-  box.innerHTML = `<button class="x" aria-label="Закрыть окно">${svg("close")}</button>${body}<small>${m.note || labels[m.state]}</small>`;
+  box.innerHTML = `<button class="x" aria-label="Закрыть окно">${svg("close")}</button>${body}<small>${esc(m.note || labels[m.state])}</small>`;
   for (const b of box.querySelectorAll("[data-do]"))
     b.disabled =
       id === "border" ? m.state !== "Running" : m.state !== "Waiting";
@@ -1631,8 +2697,12 @@ async function init() {
   for (const btn of $("roles").children) btn.onclick = () => choose(btn);
   $("prefs").innerHTML = svg("prefs");
   $("prefs").onclick = preferences;
-  $("stop").onclick = () => app.hotkey(p.panic);
+  $("stop").onclick = () => window.hot(p.panic);
   footer();
+  p.properties.forEach((x) => (x.state = 0));
+  launchHub();
+  scheduleRewards();
+  startServices();
   sync();
   window.dispatchEvent(new Event("sd-ready"));
 }
