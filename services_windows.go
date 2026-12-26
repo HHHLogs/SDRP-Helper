@@ -329,20 +329,27 @@ func (s *services) bind() {
 			}
 			return "Токен защищён Windows"
 		}
-		if action == "test" {
-			err = b.send(context.Background(), "SAN DIEGO HELPER\nТестовое уведомление")
-		} else {
-			err = b.request(context.Background(), "getMe", struct{}{}, nil)
-			if err == nil {
-				err = b.request(context.Background(), "getChat", map[string]string{"chat_id": chat}, nil)
+		if action != "test" && action != "verify" {
+			return "Неизвестная команда"
+		}
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			msg := "Бот и чат доступны"
+			if action == "test" {
+				msg = "Уведомление отправлено"
+				err = b.send(ctx, "SAN DIEGO HELPER\nТестовое уведомление")
+			} else {
+				err = b.request(ctx, "getMe", struct{}{}, nil)
+				if err == nil {
+					err = b.request(ctx, "getChat", map[string]string{"chat_id": chat}, nil)
+				}
 			}
-		}
-		if err != nil {
-			return err.Error()
-		}
-		if action == "test" {
-			return "Уведомление отправлено"
-		}
-		return "Бот и чат доступны"
+			if err != nil {
+				msg = err.Error()
+			}
+			view.Dispatch(func() { view.Eval(fmt.Sprintf("window.botAnswer(%q)", msg)) })
+		}()
+		return ""
 	})
 }

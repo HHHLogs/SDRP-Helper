@@ -133,7 +133,9 @@ function settings(raw = {}) {
   }
   p.player = raw?.player || null;
   p.history = Array.isArray(raw?.history) ? raw.history.slice(-60) : [];
-  p.homes = Array.isArray(raw?.homes) ? raw.homes.slice(0, 30) : [];
+  p.properties = Array.isArray(raw?.properties)
+    ? raw.properties.slice(0, 30)
+    : [];
   p.event = raw?.event || null;
   p.system = { ...raw?.system };
   p.garage.cars = Array.isArray(raw?.garage?.cars)

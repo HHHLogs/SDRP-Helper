@@ -168,7 +168,7 @@ const states = ["Неизвестно", "Заспавнен", "Не заспав
 function homes(c) {
   c.innerHTML = `<h2>Недвижимость</h2><p>Состояние отмечается вручную. После перезапуска оно снова неизвестно.</p>
  <form id="newHome"><input required maxlength="42" placeholder="Название объекта"><button>Добавить</button></form>
- ${p.homes.map((x, i) => `<div class="record">${esc(x.name)}<select data-house="${i}">${states.map((s, k) => `<option ${x.state === k ? "selected" : ""}>${s}</option>`).join("")}</select><button data-remove="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}
+ ${p.properties.map((x, i) => `<div class="record">${esc(x.name)}<select data-house="${i}">${states.map((s, k) => `<option ${x.state === k ? "selected" : ""}>${s}</option>`).join("")}</select><button data-remove="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}
  ${window.sdProperty ? `<button id="pin">${pinned ? "Скрыть оверлей" : "Показать поверх игры"}</button>` : ""}`;
   const change = () => {
     save();
@@ -178,19 +178,19 @@ function homes(c) {
   $("newHome").onsubmit = (e) => {
     e.preventDefault();
     const name = e.target.querySelector("input").value.trim();
-    if (name && p.homes.length < 30) {
-      p.homes.push({ name, state: 0 });
+    if (name && p.properties.length < 30) {
+      p.properties.push({ name, state: 0 });
       change();
     }
   };
   for (const b of c.querySelectorAll("[data-house]"))
     b.onchange = () => {
-      p.homes[b.dataset.house].state = b.selectedIndex;
+      p.properties[b.dataset.house].state = b.selectedIndex;
       change();
     };
   for (const b of c.querySelectorAll("[data-remove]"))
     b.onclick = () => {
-      p.homes.splice(+b.dataset.remove, 1);
+      p.properties.splice(+b.dataset.remove, 1);
       change();
     };
   if ($("pin"))
@@ -202,23 +202,23 @@ function homes(c) {
 }
 function drawHomes() {
   if (!window.sdProperty) return;
-  if (!pinned || !p.homes.length) {
+  if (!pinned || !p.properties.length) {
     pinned = false;
     return sdProperty("");
   }
   const c = document.createElement("canvas"),
     ctx = c.getContext("2d");
   c.width = 320;
-  c.height = 44 + Math.min(12, p.homes.length) * 27;
+  c.height = 44 + Math.min(12, p.properties.length) * 27;
   ctx.fillStyle = "#111116";
   ctx.beginPath();
   ctx.roundRect(0, 0, c.width, c.height, 14);
   ctx.fill();
   ctx.fillStyle = "white";
   ctx.font = "bold 15px Segoe UI";
-  ctx.fillText("Недвижимость · " + p.homes.length, 14, 25);
+  ctx.fillText("Недвижимость · " + p.properties.length, 14, 25);
   ctx.font = "14px Segoe UI";
-  p.homes.slice(0, 12).forEach((h, i) => {
+  p.properties.slice(0, 12).forEach((h, i) => {
     ctx.fillStyle = "#eee";
     ctx.fillText(h.name, 14, 51 + i * 27, 155);
     ctx.fillStyle = ["#ffc755", "#42df98", "#ff5163"][h.state];
@@ -374,6 +374,12 @@ function monitor(c) {
       if ($("logs")) $("logs").textContent = s.slice(-3500) || "Нет событий";
     });
 }
+window.botAnswer = (msg) => {
+  if ($("answer")) $("answer").textContent = msg;
+  $("tg")
+    ?.querySelectorAll("button")
+    .forEach((b) => (b.disabled = false));
+};
 function bot(c) {
   c.innerHTML = `<h2>Telegram Monitor</h2><p id="teleState"></p><p>Используйте отдельного бота. Откройте личный чат с ним и отправьте /start. Команды доступны только в указанном чате.</p>`;
   showSnapshot();
@@ -394,13 +400,15 @@ function bot(c) {
     const action = e.submitter.dataset.api;
     const out = $("answer");
     out.textContent = "Проверка…";
+    e.target.querySelectorAll("button").forEach((b) => (b.disabled = true));
     try {
       const result = await sdTelegram(
         action,
         token.value.trim(),
         chat.value.trim(),
       );
-      out.textContent = result;
+      if (!result) return;
+      window.botAnswer(result);
       if (result === "Токен защищён Windows" || result === "Токен удалён") {
         token.value = "";
         p.system.chat = chat.value.trim();
@@ -412,7 +420,7 @@ function bot(c) {
         await startServices();
       }
     } catch {
-      out.textContent = "Ошибка подключения";
+      window.botAnswer("Ошибка подключения");
     }
   };
 }

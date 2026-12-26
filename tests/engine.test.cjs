@@ -393,3 +393,12 @@ test("six panel simulation fills fourteen cells", () => {
   assert.equal(m.state, "Completed");
   assert.equal(m.data.slots.length, 14);
 });
+test("property records stay separate from panel shortcuts", () => {
+  const p = settings({
+    properties: [{ name: "house", state: 1 }],
+    homes: { enabled: true, bind: "Ctrl+Alt+U" },
+  });
+  assert.equal(p.properties[0].name, "house");
+  assert.equal(p.homes.bind, "Ctrl+Alt+U");
+  assert.deepEqual(settings(p), p);
+});

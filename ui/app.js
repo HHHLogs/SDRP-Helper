@@ -677,7 +677,7 @@ async function init() {
   $("prefs").onclick = preferences;
   $("stop").onclick = () => window.hot(p.panic);
   footer();
-  p.homes.forEach((x) => (x.state = 0));
+  p.properties.forEach((x) => (x.state = 0));
   launchHub();
   scheduleRewards();
   startServices();
