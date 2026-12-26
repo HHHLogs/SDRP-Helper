@@ -2,6 +2,6 @@
     replay_test.go:76: wheel sample 22 progress pixels 0 state 1
     replay_test.go:76: wheel sample 30 progress pixels 15 state 0
     replay_test.go:76: wheel sample 41 progress pixels 0 state 2
---- PASS: TestReplay (9.15s)
+--- PASS: TestReplay (7.40s)
 PASS
-ok  	sdrp	9.185s
+ok  	sdrp	7.411s
