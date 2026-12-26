@@ -18,6 +18,7 @@ type bot struct {
 	client            *http.Client
 	offset            int64
 	sent              string
+	pending           []snapshot
 }
 type update struct {
 	ID      int64 `json:"update_id"`
@@ -54,12 +55,22 @@ func (b *bot) request(ctx context.Context, method string, body any, result any) 
 func (b *bot) send(ctx context.Context, text string) error {
 	return b.request(ctx, "sendMessage", map[string]string{"chat_id": b.chat, "text": text}, nil)
 }
-func (b *bot) cycle(ctx context.Context, m snapshot) error {
+func (b *bot) enqueue(m snapshot) {
 	if m.State != "" && m.State != b.sent {
-		if err := b.send(ctx, m.summary()); err != nil {
-			return err
+		b.pending = append(b.pending, m)
+		if len(b.pending) > 32 {
+			b.pending = b.pending[1:]
 		}
 		b.sent = m.State
+	}
+}
+func (b *bot) cycle(ctx context.Context, m snapshot) error {
+	b.enqueue(m)
+	for len(b.pending) > 0 {
+		if err := b.send(ctx, b.pending[0].summary()); err != nil {
+			return err
+		}
+		b.pending = b.pending[1:]
 	}
 	var updates []update
 	if err := b.request(ctx, "getUpdates", map[string]any{"offset": b.offset, "allowed_updates": []string{"message"}, "timeout": 2}, &updates); err != nil {
@@ -92,6 +103,7 @@ func (b *bot) cycle(ctx context.Context, m snapshot) error {
 }
 
 type snapshot struct {
+	Started, Seconds                                int64
 	State, Duration, Screen, Window, Menu, Telegram string
 	Active                                          bool
 }

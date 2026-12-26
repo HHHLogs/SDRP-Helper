@@ -142,7 +142,15 @@ function settings(raw = {}) {
     ? raw.properties.slice(0, 30)
     : [];
   p.event = raw?.event || null;
-  p.system = { ...raw?.system };
+  p.sessions = Array.isArray(raw?.sessions) ? raw.sessions.slice(-60) : [];
+  p.samples = { ...raw?.samples };
+  for (const id of ["fuel", "garage", "storage"])
+    p[id].execute = raw?.[id]?.execute === true;
+  p.fuel.goal = Math.max(
+    1,
+    Math.min(100, Math.round(Number(raw?.fuel?.goal) || 90)),
+  );
+  p.system = { record: true, ...raw?.system };
   p.fuel.manual = raw?.fuel?.manual === true;
   p.garage.cars = Array.isArray(raw?.garage?.cars)
     ? raw.garage.cars.slice(0, 24)
@@ -161,6 +169,25 @@ function settings(raw = {}) {
     p.panic = binds[0];
     allKeys.forEach((id, i) => (p[id].bind = binds[i + 1]));
   }
+  const key = [
+    raw?.reward?.bind,
+    "F10",
+    "Ctrl+F10",
+    "Shift+F10",
+    "Alt+F10",
+    "Ctrl+Alt+R",
+    "Ctrl+Shift+R",
+    "Ctrl+Shift+F10",
+    "Home",
+    "End",
+    "Pause",
+    "Ctrl+Home",
+    "Ctrl+End",
+    "Shift+Home",
+    "Shift+End",
+    "Ctrl+Insert",
+  ].find((x) => validKey(x) && !binds.includes(x));
+  p.reward = { enabled: raw?.reward?.enabled === true, bind: key };
   return p;
 }
 const active = (m) => ["Running", "Waiting"].includes(m.state);
@@ -214,6 +241,10 @@ class Session {
     this.open = false;
   }
   cancel() {
+    if (this.executing) {
+      this.executing = false;
+      this.app.live(this.id, "", false, 0, false, false);
+    }
     if (this.bargaining) {
       this.bargaining = false;
       this.app.border("", 0, 0, false);
@@ -321,11 +352,44 @@ class Session {
       this.checkBorder(token, windowID, action, before, tries + 1),
     );
   }
+  async execute(start = true) {
+    const token = this.token;
+    this.executing = true;
+    if (start) {
+      this.options = { ...this.cfg };
+      this.update("Running", "Проверяю меню", true);
+    }
+    const o = this.options;
+    let r;
+    try {
+      r = await this.app.live(
+        this.id,
+        o.bind,
+        start,
+        o.goal || o.quantity || 0,
+        !!o.out,
+        false,
+      );
+    } catch {
+      r = { Error: "Ошибка связи с приложением" };
+    }
+    if (token !== this.token || !active(this)) return;
+    if (r.Error || r.Done)
+      return this.finish(r.Error ? "Stopped" : "Completed", r.Error || r.State);
+    this.update("Waiting", r.State, r.State !== this.note);
+    this.later(o.delay, () => this.execute(false));
+  }
   watch() {
     this.cancel();
     this.open = false;
     this.data = null;
 
+    if (
+      catalog[this.id].scene === "service" &&
+      this.cfg.execute &&
+      this.app.live
+    )
+      return this.execute();
     if (this.id === "hold")
       return this.finish("Error", "Нет образца удержания");
     if (this.id === "border" && this.action === "auto") return this.negotiate();

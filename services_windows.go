@@ -110,14 +110,23 @@ func (s *services) start(enabled, eco, tg bool, chat string) string {
 	if eco {
 		interval = 6 * time.Second
 	}
+	events := make(chan snapshot, 32)
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
 		var tracker processTracker
+		lastState := ""
 		defer tracker.close()
 		for ctx.Err() == nil {
 			m := tracker.sample()
 			s.Lock()
+			if b != nil && m.State != lastState {
+				select {
+				case events <- m:
+					lastState = m.State
+				default:
+				}
+			}
 			m.Telegram = s.value.Telegram
 			s.value = m
 			s.Unlock()
@@ -136,7 +145,12 @@ func (s *services) start(enabled, eco, tg bool, chat string) string {
 		go func() {
 			defer s.wg.Done()
 			for ctx.Err() == nil {
-				m := s.read()
+				s.Lock()
+				m := s.value
+				for len(events) > 0 {
+					b.enqueue(<-events)
+				}
+				s.Unlock()
 				if m.State == "Выключен" {
 					select {
 					case <-ctx.Done():
@@ -167,11 +181,12 @@ func (s *services) start(enabled, eco, tg bool, chat string) string {
 }
 
 type processTracker struct {
-	handle  windows.Handle
-	pid     uint32
-	start   time.Time
-	last    string
-	elapsed string
+	sessionOnly bool
+	handle      windows.Handle
+	pid         uint32
+	start       time.Time
+	last        string
+	elapsed     string
 }
 
 func (p *processTracker) close() {
@@ -257,6 +272,8 @@ func (p *processTracker) sample() snapshot {
 		}
 	}
 	m.State = "Запущен"
+	m.Started = p.start.UnixMilli()
+	m.Seconds = int64(time.Since(p.start) / time.Second)
 	m.Duration = time.Since(p.start).Truncate(time.Second).String()
 	p.elapsed = m.Duration
 	info := windowInfo{pid: pid}
@@ -273,7 +290,7 @@ func (p *processTracker) sample() snapshot {
 	if info.problem != "" {
 		m.State = info.problem
 	}
-	if m.Active && m.State == "Запущен" {
+	if !p.sessionOnly && m.Active && m.State == "Запущен" {
 		if obs := captureMenu("monitor", info.h, ""); obs.State != "" {
 			m.Menu = obs.State
 		}
@@ -306,6 +323,11 @@ func startup(on, hidden bool) error {
 
 func (s *services) bind() {
 	view.Bind("sdServices", s.start)
+	view.Bind("sdSession", func() snapshot {
+		tracker := processTracker{sessionOnly: true}
+		defer tracker.close()
+		return tracker.sample()
+	})
 	view.Bind("sdSnapshot", s.read)
 	view.Bind("sdLog", s.log)
 	view.Bind("sdStartup", startup)

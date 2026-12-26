@@ -164,6 +164,8 @@ function save() {
 function bindings() {
   return [
     p.panic,
+    ...(learning ? [learning.key] : []),
+    ...(window.sdLive && p.player && p.reward.enabled ? [p.reward.bind] : []),
     ...Object.keys(utilities)
       .filter((id) => p.player && p[id].enabled)
       .map((id) => p[id].bind),
@@ -203,6 +205,14 @@ window.hot = (key) => {
     } else assign(key);
     return;
   }
+  if (learning && key === learning.key) return learnNow();
+  if (key === p.panic) {
+    learning = null;
+    stopReward();
+    sync();
+  }
+  if (window.sdLive && p.reward.enabled && key === p.reward.bind)
+    return rewardHot(key);
   const page = Object.keys(utilities).find(
     (id) => p[id].enabled && p[id].bind === key,
   );
@@ -229,7 +239,7 @@ async function assign(k) {
     return warn(
       "Доступны A–Z, 0–9, F1–F11, Home, End, Insert и Pause с Ctrl, Alt, Shift",
     );
-  if ([p.panic, ...allKeys.map((i) => p[i].bind)].includes(k))
+  if ([p.panic, p.reward.bind, ...allKeys.map((i) => p[i].bind)].includes(k))
     return warn("Сочетание уже назначено");
   const o = id === "panic" ? p : p[id],
     field = id === "panic" ? "panic" : "bind";
@@ -295,8 +305,7 @@ const titles = {
   opacity: "Непрозрачность, %",
 };
 function fields(id) {
-  if (app.observe && catalog[id].scene === "service")
-    return "Только наблюдение · без ввода";
+  if (app.observe && catalog[id]?.scene === "service") return liveOptions(id);
   return Object.keys(p[id])
     .filter(
       (key) =>
@@ -315,6 +324,8 @@ document.addEventListener("change", (e) => {
   const t = e.target,
     id = t.dataset.option;
   if (!id) return;
+  if (t.name === "execute" && active(app.mods[id]))
+    app.mods[id].finish("Stopped");
   if (t.type === "checkbox") p[id][t.name] = t.checked;
   else {
     const n = t.valueAsNumber;
@@ -324,6 +335,7 @@ document.addEventListener("change", (e) => {
       ? Math.max(+t.min, Math.min(+t.max, n))
       : p[id][t.name];
   }
+  if (t.name === "execute") updateMode();
   save();
 });
 function preferences() {
@@ -408,18 +420,28 @@ function actionPicker(id) {
 function card(id) {
   const c = catalog[id];
   return `<article id="${id}"><div class="head">
- <button class="summary" aria-expanded="false"><span class="tile">${svg(id)}</span><span><b>${c.name}</b><small>${app.observe && id === "fuel" ? "Уровень по шкале · приблизительно" : app.observe && id === "garage" ? "Проверка окна Vehicle Spawner" : app.observe && id === "storage" ? "Проверка окна ARMORY" : c.desc}</small></span></button>
+ <button class="summary" aria-expanded="false"><span class="tile">${svg(id)}</span><span><b>${c.name}</b><small>${app.observe && id === "fuel" ? "Заправить до заданного уровня" : app.observe && id === "garage" ? "Вызов выбранной машины" : app.observe && id === "storage" ? "Перенос выбранного предмета" : c.desc}</small></span></button>
  <span class="status"></span>${bindButton(id)}
  <input aria-label="Включить ${c.name}" class="switch" type="checkbox" ${p[id].enabled ? "checked" : ""}>
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
  <div class="drawer"><div><div class="inputs">${fields(id)}${serviceFields(id)}<label>Уведомления<input data-option="${id}" class="switch" type="checkbox" name="notify" ${p[id].notify ? "checked" : ""}></label></div></div></div>
  ${actionPicker(id)}<div class="scene" hidden></div></article>`;
 }
+function updateMode() {
+  if (!app.observe) return;
+  const enabled = Object.values(app.mods).some(
+    (m) => m.action || (m.cfg.enabled && m.cfg.execute),
+  );
+  document.querySelector(".test").innerHTML =
+    "<i></i>" + (enabled ? "Ввод Roblox" : "Наблюдение");
+}
 function select(role, live = false) {
   if (!role) {
     app.observe = null;
     document.querySelector(".test").innerHTML = "<i></i>Тестовый режим";
   }
+  stopReward();
+  learning = null;
   app.select(role);
   sync();
   $("choose").hidden = !!role;
@@ -442,13 +464,14 @@ function select(role, live = false) {
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
+          "F2–F4 · раскройте карточку и включите «Выполнять в игре». Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;
       select(role);
     };
     refresh();
+    updateMode();
     $("back").before(btn);
     if (!app.observe && role === "civil" && window.sdTrunk) {
       const enter = document.createElement("button");
@@ -518,9 +541,7 @@ function select(role, live = false) {
       picker.onchange = () => {
         if (active(m)) m.finish("Stopped");
         m.action = picker.value;
-        const enabled = Object.values(app.mods).some((x) => x.action);
-        document.querySelector(".test").innerHTML =
-          "<i></i>" + (enabled ? "Ввод Roblox" : "Наблюдение");
+        updateMode();
       };
     if (live && picker) {
       picker.value = { cargo: "trunk", free: "letter", border: "auto" }[id];
@@ -536,6 +557,7 @@ function select(role, live = false) {
     el.querySelector(".switch").onchange = (e) => {
       if (active(m)) m.finish("Stopped");
       m.cfg.enabled = e.target.checked;
+      updateMode();
       m.reset();
       render(m);
       sync();
@@ -702,6 +724,7 @@ async function init() {
   }
   p = settings(raw);
   app = new Engine(p, clock, render, hud);
+  app.live = window.sdLive;
   app.act = window.sdAct;
   app.trunk = window.sdTrunk;
   app.border = window.sdBorder;

@@ -35,6 +35,7 @@ async function run() {
       if (
         [
           "app.js",
+          "live.js",
           "hub.js",
           "engine.js",
           "style.css",
@@ -173,6 +174,23 @@ async function run() {
     // Exercise the desktop JS adapter without asserting that Win32 ran.
     await page.addInitScript(() => {
       const timeouts = new Map();
+      window.ops = [];
+      window.sdLive = async (...args) => {
+        window.ops.push(args);
+        return args[2]
+          ? { State: "Ожидание" }
+          : { Done: true, State: "Проверено" };
+      };
+      window.sdLearn = async (key, id) => {
+        window.sample = [key, id];
+        return "";
+      };
+      window.sdHomes = async () => [1];
+      window.sdSession = async () => ({
+        Started: 1000,
+        Seconds: 50,
+        Duration: "50s",
+      });
       window.sdProbe = async () => "Кнопка Windows получила клик";
       window.sdAct = async (...args) => {
         window.sent = args;
@@ -297,6 +315,52 @@ async function run() {
     await click("#mode");
     await status("free", "Standby");
     assert.deepEqual(errors, []);
+    await click("#mode");
+    await click("#fuel .summary");
+    await page.check("#fuel [name=execute]");
+    await page.fill("#fuel [name=goal]", "77");
+    await click("#fuel .head input");
+    await page.evaluate(() => hot("F2"));
+    await status("fuel", "Completed");
+    assert.deepEqual(await page.evaluate(() => ops[0]), [
+      "fuel",
+      "F2",
+      true,
+      77,
+      false,
+      false,
+    ]);
+    await click("#garage .summary");
+    await click("[data-sample=garage]");
+    await page.evaluate(() => hot("F5"));
+    assert.deepEqual(await page.evaluate(() => window.sample), [
+      "F5",
+      "garage",
+    ]);
+    await page.evaluate(async () => {
+      p.system.houses = true;
+      p.properties = [{ name: "test", state: 0 }];
+      p.samples["home:1:test"] = true;
+      latest.Active = true;
+      await refreshHomes();
+      sessionUpdate(await sdSession());
+    });
+    assert.equal(await page.evaluate(() => p.properties[0].state), 1);
+    await page.evaluate(async () => {
+      latest.Active = false;
+      await refreshHomes();
+    });
+    assert.equal(await page.evaluate(() => p.properties[0].state), 0);
+    assert.equal(await page.evaluate(() => p.sessions.at(-1).seconds), 50);
+    await click("#hubOpen");
+    await click("[data-tab=season]");
+    await page.check(".rewardAuto input");
+    await page.evaluate(() => hot(p.reward.bind));
+    await page.waitForFunction(() =>
+      ops.some((x) => x[0] === "reward" && !x[2]),
+    );
+    assert.deepEqual(errors, []);
+    console.log("Live module bridge, samples, homes, sessions and rewards OK");
     console.log("UI OK", file);
   } finally {
     server?.close();

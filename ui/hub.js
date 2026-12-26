@@ -68,6 +68,7 @@ function profileForm(el) {
     p.history = [...p.history, { ...p.player, date: Date.now() }].slice(-60);
     save();
     launchHub();
+    if (first) startServices();
     sync();
     if (!first) panel("profile");
   };
@@ -134,9 +135,22 @@ function profile(c) {
     .join(
       "",
     )}</div><p>${esc(v.extra)}</p><p>Сессия Helper · <time id="session"></time></p>
+ ${
+   window.sdSession
+     ? `<p>Сессия Roblox · <b id="gameTime">${esc(latest.Duration || "—")}</b></p>${check("record", "Сохранять игровые сессии")}<details><summary>Сессии Roblox · ${p.sessions.length}</summary>${p.sessions
+         .slice()
+         .reverse()
+         .map(
+           (s) =>
+             `<p>${new Date(s.start).toLocaleString("ru")} · ${elapsed(s.seconds * 1000)}</p>`,
+         )
+         .join("")}</details>`
+     : ""
+ }
  <h3>История изменений</h3><select id="metric">${Object.entries(stats)
    .map(([k, name]) => `<option value="${k}">${name}</option>`)
    .join("")}</select><div id="plot"></div>`;
+  bindSystem(c);
   $("edit").onclick = () => profileForm(c);
   const draw = () => {
     const k = $("metric").value;
@@ -166,10 +180,11 @@ function profile(c) {
 }
 const states = ["Неизвестно", "Заспавнен", "Не заспавнен"];
 function homes(c) {
-  c.innerHTML = `<h2>Недвижимость</h2><p>Состояние отмечается вручную. После перезапуска оно снова неизвестно.</p>
+  c.innerHTML = `<h2>Недвижимость</h2><p>${window.sdHomes ? "Запомните оба статуса в одном месте игрового меню. Наведите на подпись с названием объекта и состоянием. Если совпадения нет, статус неизвестен." : "Состояние отмечается вручную."}</p>${window.sdHomes ? check("houses", "Распознавать состояние в Roblox") : ""}<p></p>
  <form id="newHome"><input required maxlength="42" placeholder="Название объекта"><button>Добавить</button></form>
- ${p.properties.map((x, i) => `<div class="record">${esc(x.name)}<select data-house="${i}">${states.map((s, k) => `<option ${x.state === k ? "selected" : ""}>${s}</option>`).join("")}</select><button data-remove="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}
+ ${p.properties.map((x, i) => `<div class="record">${esc(x.name)}<select data-house="${i}">${states.map((s, k) => `<option ${x.state === k ? "selected" : ""}>${s}</option>`).join("")}</select>${window.sdHomes ? sampleButton("home:1:" + x.name, "Запомнить «Есть»") + sampleButton("home:2:" + x.name, "Запомнить «Нет»") : ""}<button data-remove="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}
  ${window.sdProperty ? `<button id="pin">${pinned ? "Скрыть оверлей" : "Показать поверх игры"}</button>` : ""}`;
+  bindSystem(c);
   const change = () => {
     save();
     homes(c);
@@ -249,6 +264,7 @@ function season(c) {
  }
  <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="45" required></label><label class="option"><input type="checkbox" name="premium">Есть Premium Pass</label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
   showPass();
+  rewardSettings(c);
   $("newSeason").onsubmit = (e) => {
     e.preventDefault();
     const o = Object.fromEntries(new FormData(e.target));
@@ -374,7 +390,7 @@ async function startServices() {
   const s = p.system;
   if (monitorJob) clock.clear(monitorJob);
   const error = await sdServices(
-    !!s.monitor,
+    !!(s.monitor || s.houses),
     !!s.eco,
     !!s.telegram,
     s.chat || "",
@@ -389,9 +405,21 @@ async function startServices() {
   }
   async function poll() {
     const prev = latest.State;
-    const result = await sdSnapshot();
+    const result =
+      !s.monitor &&
+      !s.houses &&
+      !s.telegram &&
+      s.record &&
+      p.player &&
+      window.sdSession
+        ? await sdSession()
+        : await sdSnapshot();
     if (generation !== startServices.generation) return;
     latest = result;
+    if (s.record) sessionUpdate(result);
+    if ($("gameTime")) $("gameTime").textContent = result.Duration || "—";
+    if (s.houses) await refreshHomes();
+    if (generation !== startServices.generation) return;
     showPass();
     if (
       s.monitor &&
@@ -403,7 +431,12 @@ async function startServices() {
       save();
       hud("reward", "Метка у ёлки · проверьте пропуск", "Waiting");
     }
-    if (prev && prev !== latest.State && latest.State !== "Выключен")
+    if (
+      (s.monitor || s.telegram) &&
+      prev &&
+      prev !== latest.State &&
+      latest.State !== "Выключен"
+    )
       hud(
         "monitor",
         latest.State,
@@ -411,8 +444,16 @@ async function startServices() {
       );
     island();
     showSnapshot();
-    if (s.monitor || s.telegram)
-      monitorJob = clock.set(s.eco ? 6000 : 2000, poll);
+    if (
+      s.monitor ||
+      s.telegram ||
+      s.houses ||
+      (s.record && p.player && window.sdSession)
+    )
+      monitorJob = clock.set(
+        s.eco || !(s.monitor || s.telegram || s.houses) ? 6000 : 2000,
+        poll,
+      );
   }
   poll();
 }

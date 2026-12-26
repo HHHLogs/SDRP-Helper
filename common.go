@@ -30,6 +30,7 @@ func page() string {
 		"icon.svg", data("icon.svg", "svg+xml"),
 		`<script src="engine.js"></script>`, "<script>"+read("engine.js")+"</script>",
 		`<script src="hub.js"></script>`, "<script>"+read("hub.js")+"</script>",
+		`<script src="live.js"></script>`, "<script>"+read("live.js")+"</script>",
 		`<script src="app.js"></script>`, "<script>"+read("app.js")+"</script>",
 	).Replace(read("index.html"))
 }

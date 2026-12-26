@@ -44,6 +44,9 @@ func observe(id string, previous uintptr) observation {
 	return captureMenu(id, previous, "")
 }
 func captureMenu(id string, previous uintptr, action string) observation {
+	return readClient(id, previous, action, nil)
+}
+func readClient(id string, previous uintptr, action string, handle func(uintptr, frame, [4]int32, func() bool) observation) observation {
 	defer physicalPixels()()
 	h := call("GetForegroundWindow")
 	if previous != 0 && h != previous {
@@ -98,6 +101,9 @@ func captureMenu(id string, previous uintptr, action string) observation {
 		for x := 0; x < w; x += 32 {
 			r, g, b := f.color(x, y)
 			if r+g+b > 24 {
+				if handle != nil {
+					return handle(h, f, rect, refresh)
+				}
 				if id == "monitor" {
 					if state := f.winter(); state != "" {
 						return observation{State: state}

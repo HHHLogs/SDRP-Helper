@@ -102,6 +102,7 @@ func proc(h, msg, w, l, id, ref uintptr) uintptr {
 		}
 	case 0x312:
 		if key, ok := registered[w]; ok {
+			live = nil
 			trunkRun = nil
 			deal = nil
 			armed.window = 0
@@ -221,6 +222,7 @@ func run(setup func()) {
 	view.Bind("sdKeys", keys)
 	view.Bind("sdHud", display)
 	view.Bind("sdProperty", func(data string) { propertyHUD.paint(data, 0, 92, 24) })
+	bindLive(dir)
 	view.Bind("sdObserve", observe)
 	view.Bind("sdAct", act)
 	view.Bind("sdProbe", func() string { return probeClick(hwnd) })

@@ -461,3 +461,39 @@ test("penthouse 22/24 fits two items and rejects three", () => {
   assert.equal(m.data.value, 2);
   assert.equal(settings({ storage: m.cfg }).storage.capacity, 24);
 });
+test("native service waits for confirmation, cancels and ignores stale responses", async () => {
+  for (const id of ["storage", "fuel", "garage"]) {
+    const { engine, m, press, advance } = setup(id, {
+      execute: true,
+      delay: 150,
+    });
+    engine.observe = () => assert.fail("must run");
+    const calls = [];
+    engine.live = async (...args) => {
+      calls.push(args);
+      return args[2] ? { State: "Жду" } : { Done: true, State: "Готово" };
+    };
+    press();
+    await Promise.resolve();
+    assert.equal(m.state, "Waiting");
+    advance(149);
+    assert.equal(calls.length, 1);
+    advance(1);
+    await Promise.resolve();
+    assert.equal(m.state, "Completed");
+    let resolve;
+    engine.live = (...args) =>
+      args[1] ? new Promise((r) => (resolve = r)) : calls.push(args);
+    press();
+    press();
+    resolve({ Done: true });
+    await Promise.resolve();
+    assert.equal(m.state, "Stopped");
+    assert.equal(calls.at(-1)[1], "");
+    press();
+    engine.select("police");
+    resolve({ Done: true });
+    await Promise.resolve();
+    assert.equal(m.state, "Standby");
+  }
+});

@@ -78,3 +78,43 @@ func TestVehicleAudit(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+func TestTelegramRetryAfterOutage(t *testing.T) {
+	var n atomic.Int32
+	messages := make(chan string, 4)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/getUpdates") {
+			io.WriteString(w, `{"ok":true,"result":[]}`)
+			return
+		}
+		if !strings.HasSuffix(r.URL.Path, "/sendMessage") || r.Method != "POST" {
+			t.Error("wrong endpoint")
+		}
+		body, _ := io.ReadAll(r.Body)
+		messages <- string(body)
+		if n.Add(1) == 1 {
+			http.Error(w, "unavailable", 503)
+			return
+		}
+		io.WriteString(w, `{"ok":true}`)
+	}))
+	defer server.Close()
+	b := bot{client: server.Client(), base: server.URL, chat: "33", token: "test"}
+	ctx := context.Background()
+	if b.cycle(ctx, snapshot{State: "Не отвечает"}) == nil {
+		t.Fatal("accepted outage")
+	}
+	for i := 0; i < 2; i++ {
+		if err := b.cycle(ctx, snapshot{State: "Запущен"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n.Load() != 3 {
+		t.Fatal(n.Load())
+	}
+	for _, state := range []string{"Не отвечает", "Не отвечает", "Запущен"} {
+		body := <-messages
+		if !strings.Contains(body, state) || !strings.Contains(body, `"chat_id":"33"`) {
+			t.Fatal(body)
+		}
+	}
+}

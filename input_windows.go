@@ -85,6 +85,9 @@ func cursorAt(expected point) bool {
 }
 
 func sendTarget(h uintptr, t target) string {
+	return pressTarget(h, t, nil)
+}
+func pressTarget(h uintptr, t target, held func() string) string {
 	if h == 0 || call("GetForegroundWindow") != h {
 		return "Фокус окна потерян"
 	}
@@ -166,6 +169,9 @@ func sendTarget(h uintptr, t target) string {
 	}
 	if err := inputEvent(down, "Нажатие"); err != "" {
 		return err
+	}
+	if held != nil {
+		return releaseAfter(held, func() string { return inputEvent(up, "Отпускание") })
 	}
 	// Never repeat DOWN. Always release, including after a focus change.
 	time.Sleep(70 * time.Millisecond)
