@@ -1,8 +1,14 @@
-# San Diego Helper 1.13
+# San Diego Helper 1.14
 
 Русскоязычное приложение для Windows 11 x64 с локальными сценариями San Diego Roleplay. Интерфейс мини-игр основан на восьми изображениях RobloxPlayerBeta_* из репозитория. Персонажи на экране выбора роли созданы для приложения.
 
-[Скачать установщик](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper-Setup.exe?v=1.13) · [Скачать EXE](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper.exe?v=1.13) · [Стенд](https://hhhlogs.github.io/SDRP-Helper/Simulator.html) · [Отчёт](TEST_REPORT.md)
+[Скачать установщик](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper-Setup.exe?v=1.14) · [Скачать EXE](https://hhhlogs.github.io/SDRP-Helper/SanDiegoHelper.exe?v=1.14) · [Стенд](https://hhhlogs.github.io/SDRP-Helper/Simulator.html) · [Отчёт](TEST_REPORT.md)
+
+## Auto Route · эксперимент в Roblox Studio
+
+[Инструкция по карте, записи и воспроизведению](AUTO_ROUTE.md) · [Скачать отдельный пример карты](https://hhhlogs.github.io/SDRP-Helper/AutoRoute.rbxlx)
+
+Для управления из EXE откройте «Гражданский» → Auto Route, включите модуль, нажмите «Создать карту и открыть папку». Откройте персональный файл в Studio, разрешите HTTP Requests и начните Play. Дождитесь подключения и нажмите F11. Общая остановка — Ctrl+Shift+X. Публичный пример работает отдельно по K. Оба варианта создают площадку при запуске. Модуль предназначен только для собственного тестового места в Studio.
 
 ## Первое открытие
 
@@ -151,3 +157,8 @@ Remove-Item Env:SD_DESKTOP_TEST
 main_windows.go связывает WebView2 с треем, глобальными клавишами, одноразовыми таймерами и настройками. hud_windows.go выводит полупрозрачное окно без фокуса и перехвата мыши. common.go упаковывает страницу для EXE и браузера. Условия использования зависимостей приведены в THIRD_PARTY.txt.
 
 [Архитектура](ARCHITECTURE.md) · [Изменения](CHANGELOG.md) · [Telegram](TELEGRAM.md)
+
+
+### Проверки Auto Route
+
+Выполните `go test -run TestRoute -v` для протокола, записи, ограничений и структуры карты. При установленном Luau CLI запустите `luau tests/route.luau`. Публичную карту можно собрать командой `EXPORT_PLACE="$PWD/AutoRoute.rbxlx" go test -count=1 -run TestRoutePlace .` в Bash. Для PowerShell задайте переменную `$env:EXPORT_PLACE` перед запуском Go. Все скрипты studio/*.luau встраиваются в EXE автоматически.
