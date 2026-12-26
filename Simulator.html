@@ -1205,7 +1205,7 @@ pre {
 }
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.12</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.13</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="onboard" hidden></section><section id="choose" hidden>
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -1361,7 +1361,15 @@ function settings(raw = {}) {
     ? raw.properties.slice(0, 30)
     : [];
   p.event = raw?.event || null;
-  p.system = { ...raw?.system };
+  p.sessions = Array.isArray(raw?.sessions) ? raw.sessions.slice(-60) : [];
+  p.samples = { ...raw?.samples };
+  for (const id of ["fuel", "garage", "storage"])
+    p[id].execute = raw?.[id]?.execute === true;
+  p.fuel.goal = Math.max(
+    1,
+    Math.min(100, Math.round(Number(raw?.fuel?.goal) || 90)),
+  );
+  p.system = { record: true, ...raw?.system };
   p.fuel.manual = raw?.fuel?.manual === true;
   p.garage.cars = Array.isArray(raw?.garage?.cars)
     ? raw.garage.cars.slice(0, 24)
@@ -1380,6 +1388,25 @@ function settings(raw = {}) {
     p.panic = binds[0];
     allKeys.forEach((id, i) => (p[id].bind = binds[i + 1]));
   }
+  const key = [
+    raw?.reward?.bind,
+    "F10",
+    "Ctrl+F10",
+    "Shift+F10",
+    "Alt+F10",
+    "Ctrl+Alt+R",
+    "Ctrl+Shift+R",
+    "Ctrl+Shift+F10",
+    "Home",
+    "End",
+    "Pause",
+    "Ctrl+Home",
+    "Ctrl+End",
+    "Shift+Home",
+    "Shift+End",
+    "Ctrl+Insert",
+  ].find((x) => validKey(x) && !binds.includes(x));
+  p.reward = { enabled: raw?.reward?.enabled === true, bind: key };
   return p;
 }
 const active = (m) => ["Running", "Waiting"].includes(m.state);
@@ -1433,6 +1460,10 @@ class Session {
     this.open = false;
   }
   cancel() {
+    if (this.executing) {
+      this.executing = false;
+      this.app.live(this.id, "", false, 0, false, false);
+    }
     if (this.bargaining) {
       this.bargaining = false;
       this.app.border("", 0, 0, false);
@@ -1540,11 +1571,44 @@ class Session {
       this.checkBorder(token, windowID, action, before, tries + 1),
     );
   }
+  async execute(start = true) {
+    const token = this.token;
+    this.executing = true;
+    if (start) {
+      this.options = { ...this.cfg };
+      this.update("Running", "Проверяю меню", true);
+    }
+    const o = this.options;
+    let r;
+    try {
+      r = await this.app.live(
+        this.id,
+        o.bind,
+        start,
+        o.goal || o.quantity || 0,
+        !!o.out,
+        false,
+      );
+    } catch {
+      r = { Error: "Ошибка связи с приложением" };
+    }
+    if (token !== this.token || !active(this)) return;
+    if (r.Error || r.Done)
+      return this.finish(r.Error ? "Stopped" : "Completed", r.Error || r.State);
+    this.update("Waiting", r.State, r.State !== this.note);
+    this.later(o.delay, () => this.execute(false));
+  }
   watch() {
     this.cancel();
     this.open = false;
     this.data = null;
 
+    if (
+      catalog[this.id].scene === "service" &&
+      this.cfg.execute &&
+      this.app.live
+    )
+      return this.execute();
     if (this.id === "hold")
       return this.finish("Error", "Нет образца удержания");
     if (this.id === "border" && this.action === "auto") return this.negotiate();
@@ -1878,6 +1942,7 @@ function profileForm(el) {
     p.history = [...p.history, { ...p.player, date: Date.now() }].slice(-60);
     save();
     launchHub();
+    if (first) startServices();
     sync();
     if (!first) panel("profile");
   };
@@ -1944,9 +2009,22 @@ function profile(c) {
     .join(
       "",
     )}</div><p>${esc(v.extra)}</p><p>Сессия Helper · <time id="session"></time></p>
+ ${
+   window.sdSession
+     ? `<p>Сессия Roblox · <b id="gameTime">${esc(latest.Duration || "—")}</b></p>${check("record", "Сохранять игровые сессии")}<details><summary>Сессии Roblox · ${p.sessions.length}</summary>${p.sessions
+         .slice()
+         .reverse()
+         .map(
+           (s) =>
+             `<p>${new Date(s.start).toLocaleString("ru")} · ${elapsed(s.seconds * 1000)}</p>`,
+         )
+         .join("")}</details>`
+     : ""
+ }
  <h3>История изменений</h3><select id="metric">${Object.entries(stats)
    .map(([k, name]) => `<option value="${k}">${name}</option>`)
    .join("")}</select><div id="plot"></div>`;
+  bindSystem(c);
   $("edit").onclick = () => profileForm(c);
   const draw = () => {
     const k = $("metric").value;
@@ -1976,10 +2054,11 @@ function profile(c) {
 }
 const states = ["Неизвестно", "Заспавнен", "Не заспавнен"];
 function homes(c) {
-  c.innerHTML = `<h2>Недвижимость</h2><p>Состояние отмечается вручную. После перезапуска оно снова неизвестно.</p>
+  c.innerHTML = `<h2>Недвижимость</h2><p>${window.sdHomes ? "Запомните оба статуса в одном месте игрового меню. Наведите на подпись с названием объекта и состоянием. Если совпадения нет, статус неизвестен." : "Состояние отмечается вручную."}</p>${window.sdHomes ? check("houses", "Распознавать состояние в Roblox") : ""}<p></p>
  <form id="newHome"><input required maxlength="42" placeholder="Название объекта"><button>Добавить</button></form>
- ${p.properties.map((x, i) => `<div class="record">${esc(x.name)}<select data-house="${i}">${states.map((s, k) => `<option ${x.state === k ? "selected" : ""}>${s}</option>`).join("")}</select><button data-remove="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}
+ ${p.properties.map((x, i) => `<div class="record">${esc(x.name)}<select data-house="${i}">${states.map((s, k) => `<option ${x.state === k ? "selected" : ""}>${s}</option>`).join("")}</select>${window.sdHomes ? sampleButton("home:1:" + x.name, "Запомнить «Есть»") + sampleButton("home:2:" + x.name, "Запомнить «Нет»") : ""}<button data-remove="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}
  ${window.sdProperty ? `<button id="pin">${pinned ? "Скрыть оверлей" : "Показать поверх игры"}</button>` : ""}`;
+  bindSystem(c);
   const change = () => {
     save();
     homes(c);
@@ -2059,6 +2138,7 @@ function season(c) {
  }
  <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="45" required></label><label class="option"><input type="checkbox" name="premium">Есть Premium Pass</label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
   showPass();
+  rewardSettings(c);
   $("newSeason").onsubmit = (e) => {
     e.preventDefault();
     const o = Object.fromEntries(new FormData(e.target));
@@ -2184,7 +2264,7 @@ async function startServices() {
   const s = p.system;
   if (monitorJob) clock.clear(monitorJob);
   const error = await sdServices(
-    !!s.monitor,
+    !!(s.monitor || s.houses),
     !!s.eco,
     !!s.telegram,
     s.chat || "",
@@ -2199,9 +2279,21 @@ async function startServices() {
   }
   async function poll() {
     const prev = latest.State;
-    const result = await sdSnapshot();
+    const result =
+      !s.monitor &&
+      !s.houses &&
+      !s.telegram &&
+      s.record &&
+      p.player &&
+      window.sdSession
+        ? await sdSession()
+        : await sdSnapshot();
     if (generation !== startServices.generation) return;
     latest = result;
+    if (s.record) sessionUpdate(result);
+    if ($("gameTime")) $("gameTime").textContent = result.Duration || "—";
+    if (s.houses) await refreshHomes();
+    if (generation !== startServices.generation) return;
     showPass();
     if (
       s.monitor &&
@@ -2213,7 +2305,12 @@ async function startServices() {
       save();
       hud("reward", "Метка у ёлки · проверьте пропуск", "Waiting");
     }
-    if (prev && prev !== latest.State && latest.State !== "Выключен")
+    if (
+      (s.monitor || s.telegram) &&
+      prev &&
+      prev !== latest.State &&
+      latest.State !== "Выключен"
+    )
       hud(
         "monitor",
         latest.State,
@@ -2221,8 +2318,16 @@ async function startServices() {
       );
     island();
     showSnapshot();
-    if (s.monitor || s.telegram)
-      monitorJob = clock.set(s.eco ? 6000 : 2000, poll);
+    if (
+      s.monitor ||
+      s.telegram ||
+      s.houses ||
+      (s.record && p.player && window.sdSession)
+    )
+      monitorJob = clock.set(
+        s.eco || !(s.monitor || s.telegram || s.houses) ? 6000 : 2000,
+        poll,
+      );
   }
   poll();
 }
@@ -2430,6 +2535,152 @@ function fleet() {
   };
   draw();
 }
+</script><script>// Only a physical hotkey can arm the native runner. Calibration uses a
+// temporary hotkey and never sends mouse input.
+let learning = null,
+  rewardJob = null;
+function sampleButton(id, title) {
+  return `<button type="button" data-sample="${esc(id)}">${esc(title)}${p.samples[id] ? " ✓" : ""}</button>`;
+}
+function startLearn(id) {
+  if (!window.sdLearn) return;
+  const used = [p.panic, ...allKeys.map((i) => p[i].bind), p.reward.bind];
+  const key = ["F5", "F11", "Ctrl+F5", "Alt+F5"].find((x) => !used.includes(x));
+  if (!key) return warn("Освободите F5");
+  learning = { id, key };
+  sync();
+  const text = "В игре наведите на образец и нажмите " + key;
+  warn(text);
+  hud("monitor", "Образец · " + key, "Waiting");
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sample]");
+  if (b) startLearn(b.dataset.sample);
+});
+async function learnNow() {
+  const { id, key } = learning;
+  learning = null;
+  try {
+    const err = await sdLearn(key, id);
+    if (!err) {
+      p.samples[id] = true;
+      save();
+      for (const b of document.querySelectorAll("[data-sample]"))
+        if (b.dataset.sample === id && !b.textContent.endsWith("✓"))
+          b.textContent += " ✓";
+    }
+    hud("monitor", err || "Образец сохранён", err ? "Error" : "Completed");
+  } catch {
+    hud("monitor", "Ошибка сохранения", "Error");
+  } finally {
+    sync();
+  }
+}
+function liveOptions(id) {
+  if (!window.sdLive) return "Только наблюдение";
+  const opt = (name, text, min, max) =>
+    `<label>${text}<input type="number" data-option="${id}" name="${name}" min="${min}" max="${max}" value="${p[id][name]}"></label>`;
+  return (
+    `<label>Выполнять в игре<input data-option="${id}" name="execute" type="checkbox" class="switch" ${p[id].execute ? "checked" : ""}></label>${opt("delay", "Пауза, мс", 50, 5000)}` +
+    (id === "fuel"
+      ? opt("goal", "Заправить до, %", 1, 100) +
+        "<small>По полосе бака. Расходуется игровая валюта, цена неизвестна.</small>"
+      : id === "garage"
+        ? sampleButton(id, "Запомнить машину") +
+          "<small>Выберите машину со Spawn и наведите на её карточку в первых трёх рядах. При запуске оставьте карточку видимой.</small>"
+        : opt("quantity", "Количество", 1, 12) +
+          `<label>Направление<select id="direction"><option>В шкаф</option><option ${p.storage.out ? "selected" : ""}>В рюкзак</option></select></label>` +
+          sampleButton(id, "Запомнить предмет") +
+          "<small>Выберите предмет в ARMORY и наведите на его ячейку.</small>")
+  );
+}
+function stopReward(note) {
+  if (!rewardJob) return;
+  clock.clear(rewardJob.timer);
+  rewardJob = null;
+  sdLive("reward", "", false, 0, false, false);
+  if (note) hud("reward", note, "Stopped");
+}
+function rewardHot(key) {
+  if (rewardJob) return stopReward("Остановлено");
+  const job = (rewardJob = {});
+  async function tick(start) {
+    let r;
+    try {
+      r = await sdLive("reward", key, start, 0, false, !!p.event?.premium);
+    } catch {
+      r = { Error: "Ошибка связи с приложением" };
+    }
+    if (job !== rewardJob) return;
+    if (r.Error || r.Done) {
+      rewardJob = null;
+      hud("reward", r.Error || r.State, r.Error ? "Stopped" : "Completed");
+      return;
+    }
+    if (job.note !== r.State) {
+      job.note = r.State;
+      hud("reward", r.State, "Waiting");
+    }
+    job.timer = clock.set(300, () => tick(false));
+  }
+  tick(true);
+}
+function rewardSettings(c) {
+  if (!window.sdLive) return;
+  const group = document.createElement("div");
+  group.className = "rewardAuto";
+  group.innerHTML = `<div class="record">Получать в игре ${bindButton("reward")}<input aria-label="Получать в игре" type="checkbox" class="switch" ${p.reward.enabled ? "checked" : ""}></div>
+ <p>Запомните середину кнопки доступной награды. Откройте Christmas Event и нажмите бинд. Повторный бинд остановит получение.</p>
+ ${sampleButton("standard", "Standard")}${p.event?.premium ? sampleButton("premium", "Premium") : ""}`;
+  $("passState").after(group);
+  group.querySelector("input").onchange = (e) => {
+    p.reward.enabled = e.target.checked;
+    stopReward();
+    sync();
+    save();
+  };
+}
+function sessionUpdate(snapshot) {
+  if (!snapshot.Started && sessionUpdate.start) {
+    save();
+    sessionUpdate.start = null;
+  }
+  if (!snapshot.Started || !p.player || !Number.isFinite(snapshot.Seconds))
+    return;
+  let s = p.sessions.at(-1);
+  if (s?.start !== snapshot.Started) {
+    s = { start: snapshot.Started, seconds: 0 };
+    p.sessions.push(s);
+    p.sessions = p.sessions.slice(-60);
+  }
+  s.seconds = Math.max(s.seconds, snapshot.Seconds);
+  if (
+    !sessionUpdate.saved ||
+    Date.now() - sessionUpdate.saved > 15000 ||
+    sessionUpdate.start !== s.start
+  ) {
+    sessionUpdate.start = s.start;
+    sessionUpdate.saved = Date.now();
+    save();
+  }
+}
+async function refreshHomes() {
+  if (!window.sdHomes || !p.system.houses || !p.properties.length) return;
+  const names = p.properties.map((x) => x.name);
+  const states = latest.Active ? await sdHomes(names) : [];
+  if (!p.system.houses) return;
+  p.properties.forEach((x, i) => {
+    if (
+      x.name !== names[i] ||
+      (!p.samples["home:1:" + x.name] && !p.samples["home:2:" + x.name])
+    )
+      return;
+    x.state = states[i] || 0;
+    const select = document.querySelector('[data-house="' + i + '"]');
+    if (select) select.selectedIndex = x.state;
+  });
+  drawHomes();
+}
 </script><script>const paths = {
   fuel: "M3 21h13M5 21V3h10v18M5 10h10M15 13h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V8l-4-4",
   garage: "M2 21V8l10-6 10 6v13M6 21V10h12v11M6 14h12M6 18h12",
@@ -2596,6 +2847,8 @@ function save() {
 function bindings() {
   return [
     p.panic,
+    ...(learning ? [learning.key] : []),
+    ...(window.sdLive && p.player && p.reward.enabled ? [p.reward.bind] : []),
     ...Object.keys(utilities)
       .filter((id) => p.player && p[id].enabled)
       .map((id) => p[id].bind),
@@ -2635,6 +2888,14 @@ window.hot = (key) => {
     } else assign(key);
     return;
   }
+  if (learning && key === learning.key) return learnNow();
+  if (key === p.panic) {
+    learning = null;
+    stopReward();
+    sync();
+  }
+  if (window.sdLive && p.reward.enabled && key === p.reward.bind)
+    return rewardHot(key);
   const page = Object.keys(utilities).find(
     (id) => p[id].enabled && p[id].bind === key,
   );
@@ -2661,7 +2922,7 @@ async function assign(k) {
     return warn(
       "Доступны A–Z, 0–9, F1–F11, Home, End, Insert и Pause с Ctrl, Alt, Shift",
     );
-  if ([p.panic, ...allKeys.map((i) => p[i].bind)].includes(k))
+  if ([p.panic, p.reward.bind, ...allKeys.map((i) => p[i].bind)].includes(k))
     return warn("Сочетание уже назначено");
   const o = id === "panic" ? p : p[id],
     field = id === "panic" ? "panic" : "bind";
@@ -2727,8 +2988,7 @@ const titles = {
   opacity: "Непрозрачность, %",
 };
 function fields(id) {
-  if (app.observe && catalog[id].scene === "service")
-    return "Только наблюдение · без ввода";
+  if (app.observe && catalog[id]?.scene === "service") return liveOptions(id);
   return Object.keys(p[id])
     .filter(
       (key) =>
@@ -2747,6 +3007,8 @@ document.addEventListener("change", (e) => {
   const t = e.target,
     id = t.dataset.option;
   if (!id) return;
+  if (t.name === "execute" && active(app.mods[id]))
+    app.mods[id].finish("Stopped");
   if (t.type === "checkbox") p[id][t.name] = t.checked;
   else {
     const n = t.valueAsNumber;
@@ -2756,6 +3018,7 @@ document.addEventListener("change", (e) => {
       ? Math.max(+t.min, Math.min(+t.max, n))
       : p[id][t.name];
   }
+  if (t.name === "execute") updateMode();
   save();
 });
 function preferences() {
@@ -2840,18 +3103,28 @@ function actionPicker(id) {
 function card(id) {
   const c = catalog[id];
   return `<article id="${id}"><div class="head">
- <button class="summary" aria-expanded="false"><span class="tile">${svg(id)}</span><span><b>${c.name}</b><small>${app.observe && id === "fuel" ? "Уровень по шкале · приблизительно" : app.observe && id === "garage" ? "Проверка окна Vehicle Spawner" : app.observe && id === "storage" ? "Проверка окна ARMORY" : c.desc}</small></span></button>
+ <button class="summary" aria-expanded="false"><span class="tile">${svg(id)}</span><span><b>${c.name}</b><small>${app.observe && id === "fuel" ? "Заправить до заданного уровня" : app.observe && id === "garage" ? "Вызов выбранной машины" : app.observe && id === "storage" ? "Перенос выбранного предмета" : c.desc}</small></span></button>
  <span class="status"></span>${bindButton(id)}
  <input aria-label="Включить ${c.name}" class="switch" type="checkbox" ${p[id].enabled ? "checked" : ""}>
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
  <div class="drawer"><div><div class="inputs">${fields(id)}${serviceFields(id)}<label>Уведомления<input data-option="${id}" class="switch" type="checkbox" name="notify" ${p[id].notify ? "checked" : ""}></label></div></div></div>
  ${actionPicker(id)}<div class="scene" hidden></div></article>`;
 }
+function updateMode() {
+  if (!app.observe) return;
+  const enabled = Object.values(app.mods).some(
+    (m) => m.action || (m.cfg.enabled && m.cfg.execute),
+  );
+  document.querySelector(".test").innerHTML =
+    "<i></i>" + (enabled ? "Ввод Roblox" : "Наблюдение");
+}
 function select(role, live = false) {
   if (!role) {
     app.observe = null;
     document.querySelector(".test").innerHTML = "<i></i>Тестовый режим";
   }
+  stopReward();
+  learning = null;
   app.select(role);
   sync();
   $("choose").hidden = !!role;
@@ -2874,13 +3147,14 @@ function select(role, live = false) {
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
+          "F2–F4 · раскройте карточку и включите «Выполнять в игре». Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;
       select(role);
     };
     refresh();
+    updateMode();
     $("back").before(btn);
     if (!app.observe && role === "civil" && window.sdTrunk) {
       const enter = document.createElement("button");
@@ -2950,9 +3224,7 @@ function select(role, live = false) {
       picker.onchange = () => {
         if (active(m)) m.finish("Stopped");
         m.action = picker.value;
-        const enabled = Object.values(app.mods).some((x) => x.action);
-        document.querySelector(".test").innerHTML =
-          "<i></i>" + (enabled ? "Ввод Roblox" : "Наблюдение");
+        updateMode();
       };
     if (live && picker) {
       picker.value = { cargo: "trunk", free: "letter", border: "auto" }[id];
@@ -2968,6 +3240,7 @@ function select(role, live = false) {
     el.querySelector(".switch").onchange = (e) => {
       if (active(m)) m.finish("Stopped");
       m.cfg.enabled = e.target.checked;
+      updateMode();
       m.reset();
       render(m);
       sync();
@@ -3134,6 +3407,7 @@ async function init() {
   }
   p = settings(raw);
   app = new Engine(p, clock, render, hud);
+  app.live = window.sdLive;
   app.act = window.sdAct;
   app.trunk = window.sdTrunk;
   app.border = window.sdBorder;

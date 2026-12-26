@@ -1,2 +1,3 @@
-Idle 3s, renderer task ms: 0.55 JS heap MiB: 5.41
+Idle 3s, renderer task ms: 1.73 JS heap MiB: 5.95
+Live module bridge, samples, homes, sessions and rewards OK
 UI OK dist/Simulator.html

@@ -2,42 +2,43 @@
 > test
 > node --test tests/engine.test.cjs
 
-✔ disabled and wrong role never start (4.736748ms)
-✔ standby, repeat and switching roles cancel pending actions (1.560648ms)
-✔ settings round trip, conflict recovery, limits (8.472612ms)
-✔ free random keys, delay and completion (13.952493ms)
-✔ free timeout (4.774534ms)
-✔ hold random keys, delay and completion (1.141916ms)
-✔ hold timeout (0.954763ms)
-✔ NPC request then immediate stop on Approved (2.766931ms)
-✔ partial increment at maximum budget (3.03142ms)
-✔ cargo waits on progress, ignores other slots, consumes one per completion (5.835437ms)
-✔ empty inventory and prefilled slots (5.927887ms)
-✔ invalid progress fails closed (0.645705ms)
-✔ closing any simulated window cancels all work (5.38063ms)
-✔ panic with three concurrent jobs and muted notifications (0.528869ms)
-✔ idle load: no scheduled callbacks during 24 simulated hours (4.192254ms)
-✔ observation starts only on bind and stops when menu disappears (3.806051ms)
-✔ observation cancels on focus loss (0.464612ms)
-✔ late frame cannot resume stopped observation (0.429719ms)
-✔ one click per hotkey after delay; a second key cancels pending input (0.363068ms)
-✔ missing menu or focus loss does not launch a delayed action (0.425644ms)
-✔ trunk queue stops polling on repeat and ignores late result (0.904817ms)
-✔ border verifies a changed amount and never repeats an unconfirmed click (0.822182ms)
-✔ faster defaults migrate once and preserve custom delays (0.287815ms)
-✔ fuel respects tank capacity and cost (0.438362ms)
-✔ garage selection and favourite persist (0.306534ms)
-✔ storage checks capacity and inventory before transfer (0.268446ms)
-✔ six panel simulation fills fourteen cells (5.688285ms)
-✔ property records stay separate from panel shortcuts (1.728131ms)
-✔ hold, release and resume at fractional tank level (1.461528ms)
-✔ vehicle menu observation never sends input (3.092984ms)
-✔ penthouse 22/24 fits two items and rejects three (0.783624ms)
-ℹ tests 31
+✔ disabled and wrong role never start (9.707719ms)
+✔ standby, repeat and switching roles cancel pending actions (2.29606ms)
+✔ settings round trip, conflict recovery, limits (5.410074ms)
+✔ free random keys, delay and completion (5.731906ms)
+✔ free timeout (1.535861ms)
+✔ hold random keys, delay and completion (1.132381ms)
+✔ hold timeout (0.302808ms)
+✔ NPC request then immediate stop on Approved (0.626416ms)
+✔ partial increment at maximum budget (2.234787ms)
+✔ cargo waits on progress, ignores other slots, consumes one per completion (4.499764ms)
+✔ empty inventory and prefilled slots (0.503531ms)
+✔ invalid progress fails closed (0.388417ms)
+✔ closing any simulated window cancels all work (1.843185ms)
+✔ panic with three concurrent jobs and muted notifications (0.899919ms)
+✔ idle load: no scheduled callbacks during 24 simulated hours (0.581619ms)
+✔ observation starts only on bind and stops when menu disappears (1.220685ms)
+✔ observation cancels on focus loss (0.305121ms)
+✔ late frame cannot resume stopped observation (0.50285ms)
+✔ one click per hotkey after delay; a second key cancels pending input (0.385783ms)
+✔ missing menu or focus loss does not launch a delayed action (0.629961ms)
+✔ trunk queue stops polling on repeat and ignores late result (0.557793ms)
+✔ border verifies a changed amount and never repeats an unconfirmed click (1.09224ms)
+✔ faster defaults migrate once and preserve custom delays (0.73752ms)
+✔ fuel respects tank capacity and cost (0.286663ms)
+✔ garage selection and favourite persist (1.497838ms)
+✔ storage checks capacity and inventory before transfer (0.315667ms)
+✔ six panel simulation fills fourteen cells (0.460756ms)
+✔ property records stay separate from panel shortcuts (0.326073ms)
+✔ hold, release and resume at fractional tank level (0.651925ms)
+✔ vehicle menu observation never sends input (0.895133ms)
+✔ penthouse 22/24 fits two items and rejects three (0.596161ms)
+✔ native service waits for confirmation, cancels and ignores stale responses (1.772258ms)
+ℹ tests 32
 ℹ suites 0
-ℹ pass 31
+ℹ pass 32
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 248.783461
+ℹ duration_ms 264.941742
