@@ -11,10 +11,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: '1.25.x'
       - run: go test -v -count=1 -run 'TestTelegram|TestWindowsServices|TestNegotiation|TestVehicle|TestQueue|TestSmooth|TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' .
@@ -45,6 +45,20 @@ jobs:
           Start-Sleep 5
           $app.Refresh()
           if ($app.HasExited -or !$app.MainWindowHandle -or !$app.Responding) { throw 'Helper window unavailable' }
+          $table = Get-CimInstance Win32_Process
+          $tree = @($app.Id)
+          do {
+            $children = @($table | Where-Object { $_.ParentProcessId -in $tree -and $_.ProcessId -notin $tree } | Select-Object -ExpandProperty ProcessId)
+            $tree += $children
+          } while ($children.Count)
+          $procs = @(Get-Process -Id $tree -ErrorAction SilentlyContinue)
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $begin = ($procs | Measure-Object CPU -Sum).Sum
+          Start-Sleep 5
+          $after = @(Get-Process -Id $tree -ErrorAction SilentlyContinue)
+          $cpu = [math]::Round(100 * (($after | Measure-Object CPU -Sum).Sum - $begin) / $sw.Elapsed.TotalSeconds,2)
+          $ram = [math]::Round(($after | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB,1)
+          Write-Output "::notice::Idle sample, processes $($after.Count), CPU $cpu percent of one core, private memory $ram MiB"
           $null = $app.CloseMainWindow()
           if (!$app.WaitForExit(10000)) { throw 'Close failed' }
           Start-Process (Join-Path $root 'Uninstall.exe') -ArgumentList '/S' -Wait
