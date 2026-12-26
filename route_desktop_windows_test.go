@@ -57,7 +57,13 @@ func TestWalkDesktop(t *testing.T) {
 			return inputEvent(e, "test") == ""
 		})
 		view.Bind("walkCheck", func(stage string, n int) {
-			if stage != "Воспроизведение завершено" || n != 1 || len(messages) != 4 || messages[2] != 0x10011 || messages[3] != 0x10111 || walkDown('W') {
+			pairs := len(messages) == 12
+			for i := 2; i < len(messages); i++ {
+				if messages[i] != 0x10011+uint32(i%2)*256 {
+					pairs = false
+				}
+			}
+			if stage != "Воспроизведение завершено" || n != 5 || !pairs || walkDown('W') {
 				t.Errorf("stage=%s count=%d messages=%x", stage, n, messages)
 			}
 			complete = true
