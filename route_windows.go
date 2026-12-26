@@ -25,7 +25,7 @@ func walkKeyboard(v uintptr, down bool) (winInput, bool) {
 		return winInput{}, false
 	}
 	e := winInput{Kind: 1, DX: int32(code&255) << 16, DY: scanCode}
-	if code>>8 == 0xe0 {
+	if code>>8 == 0xe0 || v == 37 || v == 39 { // Some layouts return only the keypad base scan for arrows.
 		e.DY |= extended
 	}
 	if !down {
