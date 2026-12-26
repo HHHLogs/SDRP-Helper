@@ -73,7 +73,7 @@ func TestWalkDesktop(t *testing.T) {
 		view.Init(`window.addEventListener("sd-ready",async()=>{
  const delay=ms=>new Promise(resolve=>clock.set(ms,resolve));
  const press=async(v,ms)=>{if(!await walkPress(v,true))throw Error("down");await delay(ms);if(!await walkPress(v,false))throw Error("up")};
- const until=async(fn)=>{for(let i=0;i<50;i++){if(fn())return;await delay(60)}throw Error("timeout")};
+ const until=async(fn,limit=50)=>{for(let i=0;i<limit;i++){if(fn())return;await delay(60)}throw Error("timeout")};
  try{
  p.player={nick:"TestPlayer"};launchHub();p.route.AutoLoad=false;select("civil");
  document.querySelector("#routeOn").click();
@@ -83,7 +83,7 @@ func TestWalkDesktop(t *testing.T) {
  await press(87,260);await delay(100);await press(122,70);
  await until(()=>p.route.Mode==="play"&&lastRoute?.Success);
  await press(122,70);await until(()=>lastRoute?.Running);
- await until(()=>lastRoute?.Success&&!lastRoute.Running);
+ await until(()=>lastRoute?.Success&&!lastRoute.Running,Math.ceil((lastRoute.Routes[0].Duration*p.route.Repeat+3000)/60));
  await walkCheck(lastRoute.Stage,lastRoute.Presses)
  }catch(e){await walkCheck(e.message+" "+JSON.stringify(lastRoute),-1)}
  })`)
