@@ -80,8 +80,12 @@ async function run() {
     await page.selectOption("[data-house]", { index: 1 });
     await click("[data-tab=season]");
     await page.fill("[name=start]", "2025-01-01T12:00");
+    await page.check("#newSeason [name=premium]");
     await click("#newSeason button");
-    await click("[data-day='0']");
+    await click("[data-row='0'][data-day='0']");
+    assert.equal(await page.isEnabled("[data-row='1'][data-day='0']"), true);
+    await click("[data-row='1'][data-day='0']");
+    assert.ok(await page.evaluate(() => p.event.premium[0] && p.event.days[0]));
     await click("#hub .x");
     await click("#pull");
     await page.waitForSelector("#island.expanded");

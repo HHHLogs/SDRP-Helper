@@ -232,10 +232,23 @@ function rewardTime(i) {
   return start.getTime();
 }
 function season(c) {
+  clearTimeout(season.timer);
   const ev = p.event;
-  c.innerHTML = `<h2>${esc(ev?.name || "Зимние награды")}</h2><p>Личный календарь по местному времени. Получите награду в игре и отметьте её здесь.</p>
- ${ev ? `<div id="calendar"></div><label><input type="checkbox" id="remind" ${ev.notify ? "checked" : ""}>Сообщать о доступности</label><h3>Получено</h3>${ev.days.map((x, i) => (x ? `<p>День ${i + 1} · ${new Date(x).toLocaleString("ru")}</p>` : "")).join("") || "Пока нет отметок"}` : ""}
- <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="24" required></label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
+  const tracks = ev
+    ? [["Standard", ev.days], ...(ev.premium ? [["Premium", ev.premium]] : [])]
+    : [];
+  c.innerHTML = `<h2>${esc(ev?.name || "Зимние награды")}</h2>
+ <p>Шкала времени локальная. После получения в игре отметьте награду в нужном ряду. Метка у ёлки служит подсказкой.</p>
+ <p id="passState"></p>
+ ${
+   ev
+     ? `<div id="calendar"></div><label class="option"><input type="checkbox" id="remind" ${ev.notify ? "checked" : ""}>Сообщать о доступности</label>
+ ${ev.premium ? "" : '<button id="premium">Добавить Premium Pass</button>'}
+ <details><summary>Получено</summary>${tracks.flatMap(([name, days]) => days.map((x, i) => (x ? `<p>${name} · День ${i + 1} · ${new Date(x).toLocaleString("ru")}</p>` : ""))).join("") || "Пока нет отметок"}</details>`
+     : ""
+ }
+ <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="45" required></label><label class="option"><input type="checkbox" name="premium">Есть Premium Pass</label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
+  showPass();
   $("newSeason").onsubmit = (e) => {
     e.preventDefault();
     const o = Object.fromEntries(new FormData(e.target));
@@ -243,6 +256,7 @@ function season(c) {
       name: o.name,
       start: o.start,
       days: Array(+o.count).fill(null),
+      premium: o.premium ? Array(+o.count).fill(null) : null,
       notify: false,
     };
     save();
@@ -250,27 +264,67 @@ function season(c) {
     scheduleRewards();
   };
   if (!ev) return;
+  if ($("premium"))
+    $("premium").onclick = () => {
+      ev.premium = ev.days.map(() => null);
+      save();
+      season(c);
+    };
   $("remind").onchange = (e) => {
     ev.notify = e.target.checked;
     save();
     scheduleRewards();
   };
-  clearTimeout(season.timer);
+  const cal = $("calendar");
+  cal.innerHTML = `<p id="remaining"></p><div class="passes">${tracks.map(([name, days], row) => `<div class="passRow" style="grid-template-columns:110px repeat(${days.length},95px)"><b>${name}<br>Pass</b>${days.map((stamp, i) => `<button data-day="${i}" data-row="${row}">День ${i + 1}<small></small></button>`).join("")}</div>`).join("")}</div>`;
+  const strip = cal.querySelector(".passes");
+  strip.scrollLeft =
+    ev.scroll ??
+    Math.max(0, ev.days.findIndex((_, i) => rewardTime(i) > Date.now()) - 2) *
+      103;
+  cal.onclick = (e) => {
+    const b = e.target.closest("[data-day]");
+    if (!b || b.disabled) return;
+    const { day, row } = b.dataset;
+    if (rewardTime(+day) > Date.now()) return;
+    tracks[row][1][day] = Date.now();
+    save();
+    const x = strip.scrollLeft;
+    season(c);
+    c.querySelector(".passes").scrollLeft = x;
+    scheduleRewards();
+  };
   function refresh() {
-    if (!$("calendar")) return;
-    const next = ev.days.findIndex((_, i) => rewardTime(i) > Date.now());
-    $("calendar").innerHTML =
-      `<p>${next < 0 ? "Все дни открыты" : "До следующей награды · " + elapsed(rewardTime(next) - Date.now())}</p><div class="days">${ev.days.map((v, i) => `<button data-day="${i}" ${v || rewardTime(i) > Date.now() ? "disabled" : ""}>${i + 1}<small>${v ? "Получено" : rewardTime(i) > Date.now() ? "Закрыто" : "Отметить"}</small></button>`).join("")}</div>`;
-    for (const b of $("calendar").querySelectorAll("button"))
-      b.onclick = () => {
-        ev.days[b.dataset.day] = Date.now();
-        save();
-        season(c);
-        scheduleRewards();
-      };
+    if (!cal.isConnected) return;
+    const now = Date.now(),
+      next = ev.days.findIndex((_, i) => rewardTime(i) > now);
+    $("remaining").textContent =
+      next < 0
+        ? "Все дни открыты"
+        : "До следующей награды · " + elapsed(rewardTime(next) - now);
+    for (const b of cal.querySelectorAll("button")) {
+      const { day, row } = b.dataset,
+        got = tracks[row][1][day],
+        locked = rewardTime(+day) > now;
+      const text = got ? "Получено" : locked ? "Закрыто" : "Отметить";
+      if (b.lastChild.textContent !== text) {
+        b.disabled = !!got || locked;
+        b.lastChild.textContent = text;
+        b.classList.toggle("claimed", !!got);
+      }
+    }
     if (next >= 0) season.timer = setTimeout(refresh, 1000);
   }
   refresh();
+}
+function showPass() {
+  if ($("passState"))
+    $("passState").textContent =
+      latest.Menu === "Метка у ёлки"
+        ? "Видна красная метка · проверьте пропуск"
+        : latest.Menu === "Зимний пропуск открыт"
+          ? latest.Menu
+          : "";
 }
 function scheduleRewards() {
   if (seasonJob) clock.clear(seasonJob);
@@ -278,9 +332,13 @@ function scheduleRewards() {
   if (!ev?.notify) return;
   let next = Infinity;
   ev.days.forEach((x, i) => {
-    if (x) return;
+    if (x && (!ev.premium || ev.premium[i])) return;
     const wait = rewardTime(i) - Date.now();
-    if (wait <= 0 && i > (ev.last ?? -1)) {
+    if (
+      wait <= 0 &&
+      i > (ev.last ?? -1) &&
+      (i + 1 === ev.days.length || rewardTime(i + 1) > Date.now())
+    ) {
       ev.last = i;
       save();
       hud("reward", "Доступна награда · день " + (i + 1), "Completed");
@@ -334,6 +392,17 @@ async function startServices() {
     const result = await sdSnapshot();
     if (generation !== startServices.generation) return;
     latest = result;
+    showPass();
+    if (
+      s.monitor &&
+      p.event?.notify &&
+      latest.Menu === "Метка у ёлки" &&
+      Date.now() - (p.event.alertAt || 0) > 3600000
+    ) {
+      p.event.alertAt = Date.now();
+      save();
+      hud("reward", "Метка у ёлки · проверьте пропуск", "Waiting");
+    }
     if (prev && prev !== latest.State && latest.State !== "Выключен")
       hud(
         "monitor",

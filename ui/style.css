@@ -1144,3 +1144,56 @@ pre {
 .showroom select {
   width: auto;
 }
+.passes {
+  overflow: auto;
+  padding: 10px;
+  background: linear-gradient(155deg, #082f24, #09201b);
+  border-radius: 14px;
+  border-top: 6px solid #a81b39;
+}
+.passRow {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+  width: max-content;
+}
+.passRow > b,
+.passRow button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 108px;
+  background: linear-gradient(140deg, #4e4069, #30253f);
+  border: 2px solid #ce4950;
+  border-radius: 7px;
+}
+.passRow > b {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: center;
+  background: #513552;
+}
+.passRow + .passRow > b,
+.passRow + .passRow button {
+  background: linear-gradient(125deg, #af2238, #5a1218);
+  color: #ffeeb2;
+}
+.passRow button:enabled {
+  border-color: #ffd469;
+  box-shadow: inset 0 0 20px #ffc52b40;
+}
+.passRow button:enabled:before {
+  content: "";
+  background: #ff3838;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.passRow button.claimed {
+  opacity: 1;
+  color: #ffdd7a;
+  border-color: #e4ab35;
+  background: #153e32;
+}

@@ -99,6 +99,9 @@ func captureMenu(id string, previous uintptr, action string) observation {
 			r, g, b := f.color(x, y)
 			if r+g+b > 24 {
 				if id == "monitor" {
+					if state := f.winter(); state != "" {
+						return observation{State: state}
+					}
 					for _, name := range []string{"garage", "fuel", "storage", "cargo", "free", "border"} {
 						if _, state := locate(f, name); state != "" {
 							return observation{State: state}
