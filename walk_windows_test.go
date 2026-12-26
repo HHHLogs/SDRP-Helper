@@ -39,3 +39,19 @@ func TestRouteWalkInput(t *testing.T) {
 		t.Fatal("stuck keys")
 	}
 }
+
+func TestRouteWalkScanCodes(t *testing.T) {
+	for _, vk := range walkKeys {
+		if vk == 1 {
+			continue
+		}
+		down, ok := walkKeyboard(vk, true)
+		up, ok2 := walkKeyboard(vk, false)
+		if !ok || !ok2 || down.Kind != 1 || down.DX&65535 != 0 || down.DX>>16 == 0 || down.DY&8 == 0 || up.DX != down.DX || up.DY != down.DY|2 || up.Data != 0 {
+			t.Fatal(vk, down, up)
+		}
+		if (vk == 37 || vk == 39) != (down.DY&1 != 0) {
+			t.Fatal("extended key", vk, down)
+		}
+	}
+}

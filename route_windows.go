@@ -9,6 +9,31 @@ import (
 	"unsafe"
 )
 
+// Only tests substitute their own foreground window for the player.
+var walkPlayer = player
+
+// Send physical keys through the documented KEYBDINPUT scan-code mode.
+// KEYBDINPUT overlays the mouse union: VK and scan share DX, flags occupy DY.
+func walkKeyboard(v uintptr, down bool) (winInput, bool) {
+	const (
+		extended = 1
+		keyUp    = 2
+		scanCode = 8
+	)
+	code := call("MapVirtualKeyW", v, 4) // MAPVK_VK_TO_VSC_EX
+	if code&255 == 0 {
+		return winInput{}, false
+	}
+	e := winInput{Kind: 1, DX: int32(code&255) << 16, DY: scanCode}
+	if code>>8 == 0xe0 {
+		e.DY |= extended
+	}
+	if !down {
+		e.DY |= keyUp
+	}
+	return e, true
+}
+
 type walker struct {
 	sync.Mutex
 	path    string
@@ -70,11 +95,14 @@ func (w *walker) apply(s walkStep) string {
 			continue
 		}
 		down := s.Mask&bit != 0
-		e := winInput{Kind: 1, DX: int32(v)}
-		if !down {
-			e.DY = 2 // KEYBDINPUT.dwFlags is at offset 4 within the INPUT union.
-		}
-		if v == 1 {
+		var e winInput
+		if v != 1 {
+			var ok bool
+			e, ok = walkKeyboard(v, down)
+			if !ok {
+				return "Нет скан-кода клавиши"
+			}
+		} else {
 			e = winInput{Flags: leftUp}
 			if down {
 				p := point{s.X, s.Y}
@@ -94,6 +122,9 @@ func (w *walker) apply(s walkStep) string {
 			return reason
 		}
 		w.held ^= bit
+		if down && v != 1 {
+			w.status.Presses++
+		}
 	}
 	return ""
 }
@@ -161,6 +192,9 @@ func (w *walker) tick(ms int) {
 	}
 	done, reason := w.replay.advance(*t, ms, w.opts.Repeat, w.apply)
 	w.status.Count = w.replay.index
+	if done {
+		w.status.Count = len(t.Steps)
+	}
 	w.status.Cycles = w.replay.cycles
 	w.status.Percent = min(100, 100*(w.replay.cycles*t.duration()+ms-w.replay.base)/(w.opts.Repeat*t.duration()))
 	if reason != "" {
@@ -215,7 +249,7 @@ func (w *walker) toggle(key, raw string) string {
 		return ""
 	}
 	h := armed.window
-	if !w.enabled || armed.key != key || time.Now().After(armed.until) || !player(h) || call("GetForegroundWindow") != h {
+	if !w.enabled || armed.key != key || time.Now().After(armed.until) || !walkPlayer(h) || call("GetForegroundWindow") != h {
 		return "Нажмите бинд в окне Roblox"
 	}
 	armed.window = 0

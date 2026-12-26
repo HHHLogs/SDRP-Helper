@@ -41,6 +41,15 @@ jobs:
           exit $code
         env:
           SD_DESKTOP_TEST: '1'
+      - name: Verify Auto Route hotkey, recording and playback on a native window
+        shell: pwsh
+        run: |
+          go test -v -count=1 -timeout 40s -run "^TestWalkDesktop$" . 2>&1 | Tee-Object -Variable report
+          $code = $LASTEXITCODE
+          if ($code -ne 0) { Write-Output "::error::$($report -join ' ')" }
+          exit $code
+        env:
+          SD_DESKTOP_TEST: "1"
       - name: Install, launch and uninstall the Windows package
         if: hashFiles('docs/SanDiegoHelper-Setup.exe') != ''
         shell: pwsh

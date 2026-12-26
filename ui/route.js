@@ -76,6 +76,9 @@ async function routeAction(action) {
     (s.Count || 0) +
     " · повторов " +
     (s.Cycles || 0);
+  $("routeInput").textContent = s.Presses
+    ? "Нажатий отправлено через Windows · " + s.Presses
+    : "";
   $("routeBar").style.width = (s.Percent || 0) + "%";
   $("routeSettings").disabled = !!s.Running;
   const routes = JSON.stringify(s.Routes || []);
@@ -149,7 +152,7 @@ function mountRoute() {
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
  <div class="drawer"><div><div class="routeBody"><div class="line"><b id="routeStage">Ожидание</b><span id="routeMeta"></span></div>
  <div class="bar"><div id="routeBar" style="width:0%"></div></div>
- <fieldset id="routeSettings">
+ <small id="routeInput"></small><fieldset id="routeSettings">
  <label>Режим<select name="Mode" id="routeMode"><option value="play">Воспроизведение</option><option value="record">Запись</option></select></label>
  <label id="routePlay">Маршрут<select name="Name" id="routeSelect"><option value="">Выберите запись</option></select></label>
  <label id="routeRecord">Название<input name="title" maxlength="32" placeholder="Мой маршрут" value="${esc(r.title)}"></label>

@@ -36,10 +36,10 @@ type walkSummary struct {
 	Clicks          bool
 }
 type walkStatus struct {
-	Running, Success                bool
-	Stage, Error                    string
-	Seconds, Percent, Count, Cycles int
-	Routes                          []walkSummary
+	Running, Success                         bool
+	Stage, Error                             string
+	Seconds, Percent, Count, Cycles, Presses int
+	Routes                                   []walkSummary
 }
 
 func (t walkTape) duration() int {
