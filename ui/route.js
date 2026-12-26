@@ -19,9 +19,9 @@ function routeOptions(raw = {}) {
     title: raw.title || "",
     Car: raw.Car === 2 ? 2 : 1,
     NPC: raw.NPC === 2 ? 2 : 1,
-    Loops: raw.Loops || 1,
+    Batch: raw.Batch || 3,
     Delay: raw.Delay ?? 500,
-    Limit: raw.Limit || 180,
+    Limit: raw.Limit || 300,
   };
 }
 function unmountRoute() {
@@ -80,11 +80,13 @@ async function routeAction(action) {
     "Ожидание";
   $("routeMeta").textContent =
     elapsed((s.Seconds || 0) * 1000) +
-    "  ·  " +
-    (s.Cycles || 0) +
-    " / " +
-    (s.Loops || r.Loops) +
-    " циклов";
+    " · " +
+    (s.Filled || 0) +
+    " / 14 мест · циклов " +
+    (s.Cycles || 0);
+  $("routeBalance").textContent = s.Capacity
+    ? "Лампы в рюкзаке · " + s.Bag + "   /   Тестовые монеты · " + s.Coins
+    : "";
   $("routeBar").style.width = (s.Percent || 0) + "%";
   $("routeFile").textContent = s.File || "";
   $("routeMap").disabled = !r.enabled || s.Running;
@@ -93,7 +95,7 @@ async function routeAction(action) {
   if (routes !== routeList) {
     routeList = routes;
     const list = $("routeSelect");
-    list.replaceChildren(new Option("Прямой путь", ""));
+    list.replaceChildren(new Option("Без записи", ""));
     for (const path of s.Routes || [])
       list.add(
         new Option(path.Name + " · " + path.Car + " → " + path.NPC, path.Name),
@@ -136,8 +138,8 @@ function routeFields() {
     box.value = box.disabled ? path[k] : p.route[k];
   }
   $("routeHint").textContent = recording
-    ? "У автомобиля нажмите бинд, пройдите к курьеру и повторите бинд для сохранения."
-    : "Нажмите бинд в Studio для запуска. Повторное нажатие остановит маршрут.";
+    ? "У автомобиля нажмите бинд, пройдите к продавцу и повторите бинд для сохранения."
+    : "Пешком к продавцу и обратно до заполнения 14 мест. Бинд в Studio запускает и останавливает цикл.";
 }
 function mountRoute() {
   const r = p.route;
@@ -151,13 +153,13 @@ function mountRoute() {
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
  <div class="drawer"><div><div class="routeBody"><div class="line"><b id="routeStage">Ожидание</b><span id="routeMeta"></span></div>
  <div class="bar"><div id="routeBar" style="width:0%"></div></div>
- <fieldset id="routeSettings">
+ <small id="routeBalance"></small><fieldset id="routeSettings">
  <label>Режим<select name="Mode" id="routeMode"><option value="play">Воспроизведение</option><option value="record">Запись</option></select></label>
- <label id="routePlay">Маршрут<select name="Name" id="routeSelect"><option value="">Прямой путь</option></select></label>
+ <label id="routePlay">Маршрут<select name="Name" id="routeSelect"><option value="">Без записи</option></select></label>
  <label id="routeRecord">Название<input name="title" maxlength="32" placeholder="Мой маршрут" value="${esc(r.title)}"></label>
- <label>Начальная точка<select name="Car"><option value="1">Авто 1</option><option value="2">Авто 2</option></select></label>
- <label>Конечная точка<select name="NPC"><option value="1">Курьер 1</option><option value="2">Курьер 2</option></select></label>
- ${num("Loops", "Циклы", 1, 50)}${num("Delay", "Пауза, мс", 0, 10000)}${num("Limit", "Лимит, с", 10, 3600)}
+ <label>Припаркованное авто<select name="Car"><option value="1">Авто 1</option><option value="2">Авто 2</option></select></label>
+ <label>Магазин<select name="NPC"><option value="1">Продавец 1</option><option value="2">Продавец 2</option></select></label>
+ ${num("Batch", "Ламп за покупку", 1, 14)}${num("Delay", "Пауза, мс", 0, 10000)}${num("Limit", "Лимит, с", 10, 3600)}
  </fieldset><p id="routeHint"></p>
  <button id="routeMap" disabled>Создать карту и открыть папку</button><p id="routeFile"></p>
  <small>Включите модуль и создайте карту. Откройте AutoRoute.rbxlx в Studio, разрешите HTTP Requests и нажмите Play. Карта содержит локальный ключ. Не публикуйте её.</small>
@@ -172,7 +174,7 @@ function mountRoute() {
       );
   };
   $("routeMode").value = r.Mode;
-  $("routeMeta").textContent = "00:00:00 · 0 / " + r.Loops + " циклов";
+  $("routeMeta").textContent = "00:00:00 · 0 / 14 мест";
   $("routeSettings").onchange = (e) => {
     const t = e.target;
     if (t.type === "number")
@@ -182,8 +184,6 @@ function mountRoute() {
       );
     else r[t.name] = ["Car", "NPC"].includes(t.name) ? +t.value : t.value;
     routeFields();
-    if (t.name === "Loops")
-      $("routeMeta").textContent = "00:00:00 · 0 / " + r.Loops + " циклов";
     save();
   };
   $("routeMap").onclick = () => routeAction("map");

@@ -26,21 +26,21 @@ type routePath struct {
 }
 type routeCommand struct {
 	routePath
-	ID, Loops, Delay, Limit int
+	ID, Batch, Delay, Limit int
 	Mode                    string
 }
 type routeReport struct {
-	Session             string
-	ID, Cycles, Percent int
-	Stage, Error        string
-	Ready, Done         bool
-	Position            *routePoint
+	Session                                           string
+	ID, Cycles, Percent, Filled, Capacity, Bag, Coins int
+	Stage, Error                                      string
+	Ready, Done                                       bool
+	Position                                          *routePoint
 }
 type routeStatus struct {
-	Running, Connected, Success            bool
-	Stage, Error, File                     string
-	Cycles, Percent, Seconds, Count, Loops int
-	Routes                                 []routePath
+	Running, Connected, Success                                   bool
+	Stage, Error, File                                            string
+	Cycles, Percent, Seconds, Count, Filled, Capacity, Bag, Coins int
+	Routes                                                        []routePath
 }
 type routeBridge struct {
 	sync.Mutex
@@ -126,7 +126,7 @@ func (b *routeBridge) begin(c routeCommand, now time.Time) string {
 	if !b.focused() {
 		return "Откройте окно Roblox Studio"
 	}
-	if c.Loops < 1 || c.Loops > 50 || c.Delay < 0 || c.Delay > 10000 || c.Limit < 10 || c.Limit > 3600 || c.Car < 1 || c.Car > 2 || c.NPC < 1 || c.NPC > 2 {
+	if c.Batch < 1 || c.Batch > 14 || c.Delay < 0 || c.Delay > 10000 || c.Limit < 10 || c.Limit > 3600 || c.Car < 1 || c.Car > 2 || c.NPC < 1 || c.NPC > 2 {
 		return "Проверьте настройки маршрута"
 	}
 	c.Points = nil
@@ -153,7 +153,7 @@ func (b *routeBridge) begin(c routeCommand, now time.Time) string {
 	c.ID = b.cmd.ID + 1
 	b.cmd = c
 	b.start = now
-	b.status = routeStatus{Connected: true, Running: true, Stage: "Запуск", Loops: c.Loops, File: b.status.File}
+	b.status = routeStatus{Connected: true, Running: true, Stage: "Запуск", File: b.status.File}
 	return ""
 }
 func (b *routeBridge) finishRecording() {
@@ -205,14 +205,16 @@ func (b *routeBridge) accept(p routeReport, now time.Time) routeCommand {
 			if b.status.Running {
 				b.status.Stage = fmt.Sprintf("Запись · %d точек", b.status.Count)
 			}
-		case p.Cycles < b.status.Cycles || p.Cycles > b.cmd.Loops || p.Percent < 0 || p.Percent > 100 || p.Done && (p.Cycles != b.cmd.Loops || p.Percent != 100):
+		case p.Cycles < b.status.Cycles || p.Cycles > 14 || p.Filled < b.status.Filled || p.Filled > 14 ||
+			p.Capacity != 14 || p.Percent != p.Filled*100/14 || p.Done && p.Filled != p.Capacity:
 			b.stop("Ошибка", "Некорректный отчёт карты", false)
 		default:
+			b.status.Filled, b.status.Capacity, b.status.Bag, b.status.Coins = p.Filled, p.Capacity, p.Bag, p.Coins
 			b.status.Cycles = p.Cycles
 			b.status.Percent = p.Percent
 			b.status.Stage = p.Stage
 			if p.Done {
-				b.stop("Маршрут завершён", "", true)
+				b.stop("Машина заполнена", "", true)
 			}
 		}
 	}

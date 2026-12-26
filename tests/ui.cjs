@@ -194,15 +194,19 @@ async function run() {
       });
       window.sdRoute = async (action, key, raw) => {
         window.rc = JSON.parse(raw || "{}");
-        if (action === "toggle") window.driving = !window.driving;
-        if (action === "disable" || action === "cancel") window.driving = false;
+        if (action === "toggle") window.routeActive = !window.routeActive;
+        if (action === "disable" || action === "cancel") window.routeActive = false;
         return {
           Connected: true,
-          Running: !!window.driving,
-          Stage: window.driving ? "К курьеру" : "Готово",
-          Cycles: window.driving ? 1 : 0,
+          Running: !!window.routeActive,
+          Stage: window.routeActive ? "К продавцу" : "Готово",
+          Cycles: window.routeActive ? 1 : 0,
           Seconds: 12,
-          Percent: window.driving ? 48 : 0,
+          Percent: window.routeActive ? 21 : 0,
+          Filled: window.routeActive ? 3 : 0,
+          Capacity: 14,
+          Bag: 0,
+          Coins: 185,
           Routes: [{ Name: "Test 1", Car: 2, NPC: 1 }],
         };
       };
@@ -382,7 +386,7 @@ async function run() {
     await page.selectOption("#routeSelect", "Test 1");
     assert.equal(await page.inputValue("#route [name=Car]"), "2");
     await page.selectOption("#routeSelect", "");
-    await page.fill("#route [name=Loops]", "3");
+    await page.fill("#route [name=Batch]", "3");
     await page.keyboard.press("Tab");
     await page.evaluate(() => hot("F11"));
     await page.waitForFunction(
@@ -393,8 +397,8 @@ async function run() {
       path: "dist/route.png",
       style: "#island,#hud{visibility:hidden}",
     });
-    assert.equal(await page.evaluate(() => rc.Loops), 3);
-    assert.match(await page.textContent("#routeMeta"), /1 \/ 3/);
+    assert.equal(await page.evaluate(() => rc.Batch), 3);
+    assert.match(await page.textContent("#routeMeta"), /3 \/ 14 мест/);
     await page.evaluate(() => hot(p.panic));
     await page.waitForFunction(
       () => !document.querySelector("#routeSettings").disabled,

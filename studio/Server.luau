@@ -12,6 +12,7 @@ event.Name,event.Parent="RouteHeartbeat",game.ReplicatedStorage
 local session=Http:GenerateGUID(false)
 local actor,lastUI,lastContact=nil,-100,-100
 local current=nil
+local menuSerial=0
 local report={Session=session,ID=0,Stage="Ожидание",Cycles=0,Percent=0}
 local function stage(text)
     report.Stage=text
@@ -22,7 +23,7 @@ local function release(job)
     if job.human.Parent then job.human:MoveTo(job.root.Position) end
     if job.root.Parent then pcall(function() job.root:SetNetworkOwnershipAuto() end) end
     job.player:SetAttribute("AutoMoving",false)
-    if job.parcel and job.parcel.Parent==job.character then job.parcel:Destroy() end
+    if job.player.Parent then event:FireClient(job.player,0) end
 end
 local function finish(job,err)
     if current~=job then return end
@@ -30,15 +31,16 @@ local function finish(job,err)
     release(job)
     report.Done=err==nil
     report.Error=err
-    stage(err or "Маршрут завершён")
+    stage(err or "Машина заполнена")
 end
 local function ready()
     return actor and actor.Parent and #Players:GetPlayers()==1 and os.clock()-lastUI<1.6 and actor.Character and
         actor.Character:FindFirstChild("HumanoidRootPart") and actor.Character:FindFirstChildOfClass("Humanoid")~=nil
 end
-event.OnServerEvent:Connect(function(player,ok)
+event.OnServerEvent:Connect(function(player,ok,action,serial)
     if actor and actor.Parent and actor~=player then return end
     actor=player
+    if current and action=="shown" and current.menu==serial then current.shown=serial end
     lastUI=ok==true and os.clock() or -100
     if not ok and current then finish(current,"Интерфейс или фокус потерян") end
 end)
@@ -75,8 +77,10 @@ local function run(job,c)
         local untilTime=os.clock()+seconds
         repeat w.check();task.wait(0.05) until os.clock()>=untilTime
     end
-    function w.report(text,pct,cycles)
-        report.Percent,report.Cycles=pct,cycles
+    function w.report(text,s,cycles)
+        report.Filled,report.Capacity=s.filled,s.capacity
+        report.Percent,report.Cycles=math.floor(100*s.filled/s.capacity),cycles
+        report.Bag,report.Coins=s.bag,s.coins
         stage(text)
     end
     function w.detour() stage("Перестраиваю путь") end
@@ -111,33 +115,70 @@ local function run(job,c)
         end
         return true
     end
-    function w.carrying() return job.parcel~=nil and job.parcel.Parent==job.character end
-    function w.take(i)
-        local npc=Map.npcs[i]
-        if not npc.body:IsDescendantOf(workspace) or not w.near(w.npc(i)) or w.carrying() then return false end
-        local parcel=Instance.new("Part")
-        parcel.Name,parcel.Size,parcel.Color="Parcel",Vector3.new(1.6,1.4,1.6),Color3.fromRGB(249,158,43)
-        parcel.CanCollide,parcel.Massless=false,true
-        parcel.CFrame=root.CFrame*CFrame.new(0,0,-1.8)
-        local weld=Instance.new("WeldConstraint")
-        weld.Part0,weld.Part1,weld.Parent=root,parcel,parcel
-        parcel.Parent=job.character
-        job.parcel=parcel
-        return w.carrying()
+    local car,seller=Map.cars[c.Car],Map.npcs[c.NPC]
+    local player=job.player
+    if player:GetAttribute("Coins")==nil then
+        player:SetAttribute("Coins",200)
+        player:SetAttribute("Lamps",0)
     end
-    function w.stored(i) return #Map.cars[i].locker:GetChildren() end
-    function w.store(i)
-        local car=Map.cars[i]
-        if not w.near(w.home(i)) or not w.carrying() or not car.locker:IsDescendantOf(workspace) then return false end
-        local parcel=job.parcel
-        parcel.WeldConstraint:Destroy()
-        parcel.Anchored=true
-        local index=w.stored(i)
-        parcel.CFrame=car.pad.CFrame*CFrame.new(-6.2,4+math.floor(index/3)*1.45,(index%3-1)*1.7)
-        parcel.Parent=car.locker
-        job.parcel=nil
-        car.label.Text="Авто "..i.."  ·  "..w.stored(i)
-        return parcel.Parent==car.locker
+    local function parked()
+        return car.body:IsDescendantOf(workspace) and car.pad:IsDescendantOf(workspace)
+            and car.body.Anchored and car.body.CFrame==car.parked
+    end
+    function w.scan()
+        if not parked() then error("Машина недоступна",0) end
+        local s={used={},sizes={},capacity=0,filled=0,price=5,bag=player:GetAttribute("Lamps"),coins=player:GetAttribute("Coins")}
+        for n,slots in ipairs(car.slots) do
+            s.used[n],s.sizes[n]=0,#slots
+            for i,slot in ipairs(slots) do
+                if not slot:IsDescendantOf(car.locker) then error("Отсек недоступен",0) end
+                s.capacity+=1
+                if slot.Value~="" then
+                    s.used[n]+=1
+                    s.filled+=1
+                elseif not s.section then
+                    s.section,s.slot=n,i
+                end
+            end
+        end
+        return s
+    end
+    function w.buy(count)
+        local s=w.scan()
+        if not w.near(w.npc(c.NPC)) or not seller.body:IsDescendantOf(workspace)
+            or not seller.stock.Parent or seller.stock.Value<count or count<1
+            or s.bag~=0 or count>s.capacity-s.filled or s.coins<count*s.price then return false end
+        seller.stock.Value-=count
+        player:SetAttribute("Coins",s.coins-count*s.price)
+        player:SetAttribute("Lamps",count)
+        return true
+    end
+    function w.menu(s)
+        w.check()
+        menuSerial+=1
+        job.menu=menuSerial
+        event:FireClient(player,job.menu,s)
+        local deadline=os.clock()+3
+        while job.shown~=job.menu do
+            w.check()
+            if os.clock()>=deadline then error("Меню загрузки не открылось",0) end
+            task.wait(0.04)
+        end
+    end
+    function w.close()
+        job.menu=nil
+        event:FireClient(player,0)
+    end
+    function w.load(n,i)
+        local s=w.scan()
+        if not job.menu or job.menu~=job.shown or not w.near(w.home(c.Car))
+            or s.bag<1 or s.section~=n or s.slot~=i then return false end
+        local slot=car.slots[n][i]
+        if slot.Value~="" then return false end
+        slot.Value="Lamp"
+        player:SetAttribute("Lamps",s.bag-1)
+        car.label.Text="Авто "..c.Car.."  ·  "..(s.filled+1).."/"..s.capacity
+        return slot.Value=="Lamp"
     end
     root:SetNetworkOwner(nil)
     Core.run(w,c)
@@ -156,6 +197,7 @@ local function respond(c)
     current=job
     report={Session=session,ID=c.ID,Cycles=0,Percent=0}
     if c.Mode=="record" then stage("Запись маршрута");return end
+    if not c.Batch or c.Batch<1 or c.Batch>14 then finish(job,"Обновите Helper и карту");return end
     actor:SetAttribute("AutoMoving",true)
     task.spawn(function()
         local ok,err=pcall(run,job,c)
@@ -174,7 +216,7 @@ if key=="" then
         if not ready() then return end
         n+=1
         lastContact=os.clock()
-        respond({Mode="play",ID=n,Car=1,NPC=1,Delay=400,Limit=180,Loops=1})
+        respond({Mode="play",ID=n,Car=1,NPC=1,Delay=400,Limit=300,Batch=3})
     end)
     while task.wait(0.35) do
         lastContact=os.clock()

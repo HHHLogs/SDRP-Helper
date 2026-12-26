@@ -34,7 +34,7 @@ func TestRouteProtocol(t *testing.T) {
 	}
 	p := routeReport{Session: "session-01", Ready: true}
 	send(p, "wrong")
-	cmd := routeCommand{Mode: "record", routePath: routePath{Name: "Причал", Car: 1, NPC: 2}, Loops: 2, Delay: 200, Limit: 60}
+	cmd := routeCommand{Mode: "record", routePath: routePath{Name: "Причал", Car: 1, NPC: 2}, Batch: 2, Delay: 200, Limit: 60}
 	if b.begin(cmd, time.Now()) == "" {
 		t.Fatal("unpaired")
 	}
@@ -70,12 +70,14 @@ func TestRouteProtocol(t *testing.T) {
 	}
 	p.ID = next.ID
 	p.Cycles = 1
+	p.Filled, p.Capacity = 7, 14
 	p.Percent = 50
 	send(p, "local")
 	if !b.status.Running || b.status.Cycles != 1 {
 		t.Fatal(b.status)
 	}
 	p.Cycles = 2
+	p.Filled = 14
 	p.Percent = 100
 	p.Done = true
 	if send(p, "local").Mode != "idle" || !b.status.Success {
@@ -87,7 +89,7 @@ func TestRouteGuard(t *testing.T) {
 		now := time.Now()
 		focus := true
 		b := routeBridge{last: now, focused: func() bool { return focus }}
-		cmd := routeCommand{Mode: "play", routePath: routePath{Car: 2, NPC: 1}, Loops: 3, Limit: 10}
+		cmd := routeCommand{Mode: "play", routePath: routePath{Car: 2, NPC: 1}, Batch: 3, Limit: 10}
 		if b.begin(cmd, now) != "" {
 			t.Fatal(reason)
 		}
@@ -103,9 +105,10 @@ func TestRouteGuard(t *testing.T) {
 		case "interface":
 			p.Ready = false
 		case "npc":
-			p.Error = "Нет посылки"
+			p.Error = "Нет товара"
 		case "partial":
 			p.Done = true
+			p.Capacity, p.Filled, p.Percent = 14, 13, 92
 		case "cancel":
 			b.stop("Остановлено", "", false)
 		}
@@ -168,12 +171,12 @@ func TestRouteLoopback(t *testing.T) {
 	}
 	request(0)
 	b.Lock()
-	reason := b.begin(routeCommand{Mode: "play", routePath: routePath{Car: 1, NPC: 2}, Loops: 2, Delay: 500, Limit: 90}, time.Now())
+	reason := b.begin(routeCommand{Mode: "play", routePath: routePath{Car: 1, NPC: 2}, Batch: 2, Delay: 500, Limit: 90}, time.Now())
 	b.Unlock()
 	if reason != "" {
 		t.Fatal(reason)
 	}
-	if c := request(0); c.Mode != "play" || c.NPC != 2 || c.Loops != 2 {
+	if c := request(0); c.Mode != "play" || c.NPC != 2 || c.Batch != 2 {
 		t.Fatal(c)
 	}
 	b.Lock()

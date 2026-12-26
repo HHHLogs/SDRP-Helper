@@ -20,46 +20,69 @@ function Route.move(world, goal)
     error("Путь перекрыт", 0)
 end
 
+-- The only successful terminal state is a fresh scan with no vacant slot.
 function Route.run(world, command)
     local points = command.Points or {}
-    local home = world.home(command.Car)
-    local npc = world.npc(command.NPC)
-    local function stage(title, fraction, cycles)
+    local car, seller = world.home(command.Car), world.npc(command.NPC)
+    local delay = command.Delay / 1000
+    local cycles = 0
+    local function stage(title)
         world.check()
-        world.report(title, math.floor(100*(cycles+fraction)/command.Loops), cycles)
+        local s = world.scan()
+        world.report(title, s, cycles)
+        return s
     end
-    stage("К автомобилю", 0, 0)
-    Route.move(world, home)
-    for cycle = 1, command.Loops do
-        local done = cycle - 1
-        for i, point in ipairs(points) do
-            stage("Маршрут к NPC", 0.4*(i-1)/(#points+1), done)
-            Route.move(world, world.point(point))
+    local s = stage("Проверка отсеков")
+    while s.filled < s.capacity do
+        if s.bag == 0 then
+            stage("Пешком к продавцу")
+            for _, p in ipairs(points) do Route.move(world, world.point(p)) end
+            Route.move(world, seller)
+            world.pause(delay)
+            s = stage("Покупка")
+            local count = math.min(command.Batch, s.capacity - s.filled)
+            if count < 1 or not world.near(seller) or not world.buy(count) then
+                error("Покупка не состоялась", 0)
+            end
+            local bought = stage("Куплено · "..count)
+            if bought.bag ~= count or bought.coins ~= s.coins - count*s.price then
+                error("Покупка не подтверждена", 0)
+            end
+            world.pause(delay)
+            stage("Пешком к машине")
+            for i = #points, 1, -1 do Route.move(world, world.point(points[i])) end
+        else
+            stage("К машине с остатком")
         end
-        stage("К NPC", 0.4, done)
-        Route.move(world, npc)
-        stage("Получение посылки", 0.45, done)
-        world.pause(command.Delay/1000)
-        world.check()
-        if not world.near(npc) or not world.take(command.NPC) or not world.carrying() then
-            error("NPC не передал посылку", 0)
+        Route.move(world, car)
+        s = stage("Открываю меню загрузки")
+        if not world.near(car) then error("Машина вне досягаемости", 0) end
+        while s.bag > 0 and s.filled < s.capacity do
+            if not s.section or not s.slot then error("Нет доступной ячейки", 0) end
+            world.menu(s)
+            stage("Отсек "..s.section.." · место "..s.slot)
+            world.pause(math.max(delay, 0.25))
+            world.check()
+            if not world.near(car) or not world.load(s.section, s.slot) then
+                error("Загрузка прервана", 0)
+            end
+            local after = world.scan()
+            if after.filled ~= s.filled+1 or after.bag ~= s.bag-1
+                or after.used[s.section] ~= s.used[s.section]+1 then
+                error("Изменение отсека не подтверждено", 0)
+            end
+            s = after
         end
-        for i = #points, 1, -1 do
-            stage("Обратный маршрут", 0.5+0.4*(#points-i)/(#points+1), done)
-            Route.move(world, world.point(points[i]))
-        end
-        stage("К багажнику", 0.9, done)
-        Route.move(world, home)
-        stage("Разгрузка", 0.95, done)
-        world.pause(command.Delay/1000)
-        world.check()
-        local count = world.stored(command.Car)
-        if not world.near(home) or not world.carrying() or not world.store(command.Car)
-            or world.carrying() or world.stored(command.Car) ~= count+1 then
-            error("Хранилище не подтвердило приём", 0)
-        end
-        stage("Посылка доставлена", 0, cycle)
+        world.menu(s)
+        world.pause(0.35)
+        world.close()
+        cycles += 1
+        s = stage("Мест занято · "..s.filled.." / "..s.capacity)
     end
+    if s.capacity < 1 or s.filled ~= s.capacity or s.section then
+        error("Не все отсеки заполнены", 0)
+    end
+    stage("Машина заполнена")
 end
 return Route
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXRouteMap"><Properties><string name="Name">RouteMap</string><ProtectedString name="Source"><![CDATA[-- Closed single-player logistics yard. All geometry and props are local primitives.
@@ -131,9 +154,20 @@ for i,z in {-21,21} do
     end
     local locker=Instance.new("Folder")
     locker.Name,locker.Parent="Storage",car
-    local pad=box(car,"Drop",V(-51,0.04,z),V(6,0.08,6),body.Color)
-    cars[i]={pad=pad,locker=locker,label=sign(body,"Авто "..i.."  ·  0",white,6)}
-    local npc=group("Courier"..i)
+    local slots={}
+    for n,size in ipairs({7,1,1,3,1,1}) do
+        local section=Instance.new("Folder")
+        section.Name,section.Parent="Compartment"..n,locker
+        slots[n]={}
+        for j=1,size do
+            local slot=Instance.new("StringValue")
+            slot.Name,slot.Parent="Slot"..j,section
+            slots[n][j]=slot
+        end
+    end
+    local pad=box(car,"Loading",V(-51,0.04,z),V(6,0.08,6),body.Color)
+    cars[i]={pad=pad,locker=locker,slots=slots,body=body,parked=body.CFrame,label=sign(body,"Авто "..i.."  ·  0/14",white,6)}
+    local npc=group("Shop"..i)
     local torso=box(npc,"Torso",V(58,3,z),V(2.2,2.4,1.2),gold,true)
     local head=box(npc,"Head",V(58,5,z),V(1.5,1.5,1.5),C(185,136,94))
     head.Shape=Enum.PartType.Ball
@@ -143,11 +177,14 @@ for i,z in {-21,21} do
         box(npc,"Leg",V(58,1,z+side*0.56),V(1,2,0.95),charcoal)
         box(npc,"Arm",V(58,3,z+side*1.48),V(1,2.2,0.72),gold)
     end
-    local pickup=box(npc,"Pickup",V(54,0.04,z),V(5,0.08,5),gold)
-    sign(torso,"Курьер "..i,gold,5)
-    npcs[i]={pad=pickup,body=torso}
+    local counter=box(npc,"Counter",V(54,0.04,z),V(5,0.08,5),gold)
+    sign(torso,"Продавец "..i.." · 5 монет",gold,5)
+    box(npc,"Desk",V(56.8,1.35,z),V(1,2.7,5),charcoal,true)
+    local stock=Instance.new("IntValue")
+    stock.Name,stock.Value,stock.Parent="Stock",100,npc
+    npcs[i]={pad=counter,body=torso,stock=stock}
     for k=1,3 do
-        box(npc,"Parcel",V(61,1,z+k*2.3),V(2,2,2),C(168,112,63),true,Enum.Material.Wood)
+        box(npc,"Lamp",V(56.8,3.14,z+(k-2)*1.5),V(0.8,0.88,0.8),gold,false,Enum.Material.Neon)
     end
 end
 local spawn=Instance.new("SpawnLocation")
@@ -168,6 +205,7 @@ event.Name,event.Parent="RouteHeartbeat",game.ReplicatedStorage
 local session=Http:GenerateGUID(false)
 local actor,lastUI,lastContact=nil,-100,-100
 local current=nil
+local menuSerial=0
 local report={Session=session,ID=0,Stage="Ожидание",Cycles=0,Percent=0}
 local function stage(text)
     report.Stage=text
@@ -178,7 +216,7 @@ local function release(job)
     if job.human.Parent then job.human:MoveTo(job.root.Position) end
     if job.root.Parent then pcall(function() job.root:SetNetworkOwnershipAuto() end) end
     job.player:SetAttribute("AutoMoving",false)
-    if job.parcel and job.parcel.Parent==job.character then job.parcel:Destroy() end
+    if job.player.Parent then event:FireClient(job.player,0) end
 end
 local function finish(job,err)
     if current~=job then return end
@@ -186,15 +224,16 @@ local function finish(job,err)
     release(job)
     report.Done=err==nil
     report.Error=err
-    stage(err or "Маршрут завершён")
+    stage(err or "Машина заполнена")
 end
 local function ready()
     return actor and actor.Parent and #Players:GetPlayers()==1 and os.clock()-lastUI<1.6 and actor.Character and
         actor.Character:FindFirstChild("HumanoidRootPart") and actor.Character:FindFirstChildOfClass("Humanoid")~=nil
 end
-event.OnServerEvent:Connect(function(player,ok)
+event.OnServerEvent:Connect(function(player,ok,action,serial)
     if actor and actor.Parent and actor~=player then return end
     actor=player
+    if current and action=="shown" and current.menu==serial then current.shown=serial end
     lastUI=ok==true and os.clock() or -100
     if not ok and current then finish(current,"Интерфейс или фокус потерян") end
 end)
@@ -231,8 +270,10 @@ local function run(job,c)
         local untilTime=os.clock()+seconds
         repeat w.check();task.wait(0.05) until os.clock()>=untilTime
     end
-    function w.report(text,pct,cycles)
-        report.Percent,report.Cycles=pct,cycles
+    function w.report(text,s,cycles)
+        report.Filled,report.Capacity=s.filled,s.capacity
+        report.Percent,report.Cycles=math.floor(100*s.filled/s.capacity),cycles
+        report.Bag,report.Coins=s.bag,s.coins
         stage(text)
     end
     function w.detour() stage("Перестраиваю путь") end
@@ -267,33 +308,70 @@ local function run(job,c)
         end
         return true
     end
-    function w.carrying() return job.parcel~=nil and job.parcel.Parent==job.character end
-    function w.take(i)
-        local npc=Map.npcs[i]
-        if not npc.body:IsDescendantOf(workspace) or not w.near(w.npc(i)) or w.carrying() then return false end
-        local parcel=Instance.new("Part")
-        parcel.Name,parcel.Size,parcel.Color="Parcel",Vector3.new(1.6,1.4,1.6),Color3.fromRGB(249,158,43)
-        parcel.CanCollide,parcel.Massless=false,true
-        parcel.CFrame=root.CFrame*CFrame.new(0,0,-1.8)
-        local weld=Instance.new("WeldConstraint")
-        weld.Part0,weld.Part1,weld.Parent=root,parcel,parcel
-        parcel.Parent=job.character
-        job.parcel=parcel
-        return w.carrying()
+    local car,seller=Map.cars[c.Car],Map.npcs[c.NPC]
+    local player=job.player
+    if player:GetAttribute("Coins")==nil then
+        player:SetAttribute("Coins",200)
+        player:SetAttribute("Lamps",0)
     end
-    function w.stored(i) return #Map.cars[i].locker:GetChildren() end
-    function w.store(i)
-        local car=Map.cars[i]
-        if not w.near(w.home(i)) or not w.carrying() or not car.locker:IsDescendantOf(workspace) then return false end
-        local parcel=job.parcel
-        parcel.WeldConstraint:Destroy()
-        parcel.Anchored=true
-        local index=w.stored(i)
-        parcel.CFrame=car.pad.CFrame*CFrame.new(-6.2,4+math.floor(index/3)*1.45,(index%3-1)*1.7)
-        parcel.Parent=car.locker
-        job.parcel=nil
-        car.label.Text="Авто "..i.."  ·  "..w.stored(i)
-        return parcel.Parent==car.locker
+    local function parked()
+        return car.body:IsDescendantOf(workspace) and car.pad:IsDescendantOf(workspace)
+            and car.body.Anchored and car.body.CFrame==car.parked
+    end
+    function w.scan()
+        if not parked() then error("Машина недоступна",0) end
+        local s={used={},sizes={},capacity=0,filled=0,price=5,bag=player:GetAttribute("Lamps"),coins=player:GetAttribute("Coins")}
+        for n,slots in ipairs(car.slots) do
+            s.used[n],s.sizes[n]=0,#slots
+            for i,slot in ipairs(slots) do
+                if not slot:IsDescendantOf(car.locker) then error("Отсек недоступен",0) end
+                s.capacity+=1
+                if slot.Value~="" then
+                    s.used[n]+=1
+                    s.filled+=1
+                elseif not s.section then
+                    s.section,s.slot=n,i
+                end
+            end
+        end
+        return s
+    end
+    function w.buy(count)
+        local s=w.scan()
+        if not w.near(w.npc(c.NPC)) or not seller.body:IsDescendantOf(workspace)
+            or not seller.stock.Parent or seller.stock.Value<count or count<1
+            or s.bag~=0 or count>s.capacity-s.filled or s.coins<count*s.price then return false end
+        seller.stock.Value-=count
+        player:SetAttribute("Coins",s.coins-count*s.price)
+        player:SetAttribute("Lamps",count)
+        return true
+    end
+    function w.menu(s)
+        w.check()
+        menuSerial+=1
+        job.menu=menuSerial
+        event:FireClient(player,job.menu,s)
+        local deadline=os.clock()+3
+        while job.shown~=job.menu do
+            w.check()
+            if os.clock()>=deadline then error("Меню загрузки не открылось",0) end
+            task.wait(0.04)
+        end
+    end
+    function w.close()
+        job.menu=nil
+        event:FireClient(player,0)
+    end
+    function w.load(n,i)
+        local s=w.scan()
+        if not job.menu or job.menu~=job.shown or not w.near(w.home(c.Car))
+            or s.bag<1 or s.section~=n or s.slot~=i then return false end
+        local slot=car.slots[n][i]
+        if slot.Value~="" then return false end
+        slot.Value="Lamp"
+        player:SetAttribute("Lamps",s.bag-1)
+        car.label.Text="Авто "..c.Car.."  ·  "..(s.filled+1).."/"..s.capacity
+        return slot.Value=="Lamp"
     end
     root:SetNetworkOwner(nil)
     Core.run(w,c)
@@ -312,6 +390,7 @@ local function respond(c)
     current=job
     report={Session=session,ID=c.ID,Cycles=0,Percent=0}
     if c.Mode=="record" then stage("Запись маршрута");return end
+    if not c.Batch or c.Batch<1 or c.Batch>14 then finish(job,"Обновите Helper и карту");return end
     actor:SetAttribute("AutoMoving",true)
     task.spawn(function()
         local ok,err=pcall(run,job,c)
@@ -330,7 +409,7 @@ if key=="" then
         if not ready() then return end
         n+=1
         lastContact=os.clock()
-        respond({Mode="play",ID=n,Car=1,NPC=1,Delay=400,Limit=180,Loops=1})
+        respond({Mode="play",ID=n,Car=1,NPC=1,Delay=400,Limit=300,Batch=3})
     end)
     while task.wait(0.35) do
         lastContact=os.clock()
@@ -373,6 +452,48 @@ Instance.new("UICorner",label)
 local stroke=Instance.new("UIStroke",label)
 stroke.Color,stroke.ApplyStrokeMode=Color3.fromRGB(240,50,70),Enum.ApplyStrokeMode.Border
 local focus=true
+local panel=Instance.new("Frame")
+panel.Size,panel.Position,panel.AnchorPoint=UDim2.fromOffset(284,294),UDim2.fromScale(0.97,0.5),Vector2.new(1,0.5)
+panel.BackgroundColor3,panel.BackgroundTransparency=Color3.fromRGB(17,17,22),0.06
+panel.Visible,panel.Parent=false,gui
+Instance.new("UICorner",panel)
+local function line(y,size)
+    local t=Instance.new("TextLabel")
+    t.Position,t.Size=UDim2.fromOffset(12,y),UDim2.fromOffset(260,30)
+    t.BackgroundColor3,t.TextColor3=Color3.fromRGB(38,38,47),Color3.fromRGB(243,244,248)
+    t.TextSize,t.Font,t.Parent=size,Enum.Font.GothamBold,panel
+    Instance.new("UICorner",t)
+    return t
+end
+local heading=line(10,15)
+local rows={}
+for n=1,6 do rows[n]=line(12+34*n,14) end
+local info=line(252,13)
+local shown=0
+local function intact()
+    if shown==0 then return true end
+    if not panel.Visible or panel.Parent~=gui or heading.Parent~=panel or info.Parent~=panel then return false end
+    for _,row in ipairs(rows) do if row.Parent~=panel or not row.Visible then return false end end
+    return true
+end
+event.OnClientEvent:Connect(function(serial,s)
+    shown=serial
+    if serial==0 then panel.Visible=false;return end
+    heading.Text="ЗАГРУЗКА    "..s.filled.." / "..s.capacity
+    info.Text="Лампы: "..s.bag.."    •    Монеты: "..s.coins
+    for n,row in ipairs(rows) do
+        local selected=n==s.section and s.bag>0
+        row.Text="Отсек "..n.."      "..s.used[n].." / "..s.sizes[n]..(selected and "     ←" or "")
+        row.BackgroundColor3=if selected then Color3.fromRGB(194,38,60)
+            elseif s.used[n]==s.sizes[n] then Color3.fromRGB(22,108,73) else Color3.fromRGB(38,38,47)
+    end
+    panel.Visible=true
+    game:GetService("RunService").RenderStepped:Wait()
+    if shown==serial and focus and intact() and gui.Enabled and label.Visible then
+        event:FireServer(true,"shown",serial)
+    end
+end)
+
 input.WindowFocusReleased:Connect(function() focus=false;event:FireServer(false) end)
 input.WindowFocused:Connect(function() focus=true end)
 local controls=require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
@@ -383,7 +504,7 @@ if event:GetAttribute("Standalone") then
 end
 local locked=false
 while task.wait(0.32) do
-    local valid=focus and gui.Parent==player.PlayerGui and gui.Enabled and label.Parent==gui and label.Visible
+    local valid=focus and intact() and gui.Parent==player.PlayerGui and gui.Enabled and label.Parent==gui and label.Visible
     local moving=valid and player:GetAttribute("AutoMoving")==true
     if moving~=locked then
         if moving then controls:Disable() else controls:Enable() end

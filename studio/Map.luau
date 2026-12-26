@@ -67,9 +67,20 @@ for i,z in {-21,21} do
     end
     local locker=Instance.new("Folder")
     locker.Name,locker.Parent="Storage",car
-    local pad=box(car,"Drop",V(-51,0.04,z),V(6,0.08,6),body.Color)
-    cars[i]={pad=pad,locker=locker,label=sign(body,"Авто "..i.."  ·  0",white,6)}
-    local npc=group("Courier"..i)
+    local slots={}
+    for n,size in ipairs({7,1,1,3,1,1}) do
+        local section=Instance.new("Folder")
+        section.Name,section.Parent="Compartment"..n,locker
+        slots[n]={}
+        for j=1,size do
+            local slot=Instance.new("StringValue")
+            slot.Name,slot.Parent="Slot"..j,section
+            slots[n][j]=slot
+        end
+    end
+    local pad=box(car,"Loading",V(-51,0.04,z),V(6,0.08,6),body.Color)
+    cars[i]={pad=pad,locker=locker,slots=slots,body=body,parked=body.CFrame,label=sign(body,"Авто "..i.."  ·  0/14",white,6)}
+    local npc=group("Shop"..i)
     local torso=box(npc,"Torso",V(58,3,z),V(2.2,2.4,1.2),gold,true)
     local head=box(npc,"Head",V(58,5,z),V(1.5,1.5,1.5),C(185,136,94))
     head.Shape=Enum.PartType.Ball
@@ -79,11 +90,14 @@ for i,z in {-21,21} do
         box(npc,"Leg",V(58,1,z+side*0.56),V(1,2,0.95),charcoal)
         box(npc,"Arm",V(58,3,z+side*1.48),V(1,2.2,0.72),gold)
     end
-    local pickup=box(npc,"Pickup",V(54,0.04,z),V(5,0.08,5),gold)
-    sign(torso,"Курьер "..i,gold,5)
-    npcs[i]={pad=pickup,body=torso}
+    local counter=box(npc,"Counter",V(54,0.04,z),V(5,0.08,5),gold)
+    sign(torso,"Продавец "..i.." · 5 монет",gold,5)
+    box(npc,"Desk",V(56.8,1.35,z),V(1,2.7,5),charcoal,true)
+    local stock=Instance.new("IntValue")
+    stock.Name,stock.Value,stock.Parent="Stock",100,npc
+    npcs[i]={pad=counter,body=torso,stock=stock}
     for k=1,3 do
-        box(npc,"Parcel",V(61,1,z+k*2.3),V(2,2,2),C(168,112,63),true,Enum.Material.Wood)
+        box(npc,"Lamp",V(56.8,3.14,z+(k-2)*1.5),V(0.8,0.88,0.8),gold,false,Enum.Material.Neon)
     end
 end
 local spawn=Instance.new("SpawnLocation")
