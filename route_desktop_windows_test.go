@@ -69,7 +69,7 @@ func TestWalkDesktop(t *testing.T) {
  const press=async(v,ms)=>{if(!await walkPress(v,true))throw Error("down");await delay(ms);if(!await walkPress(v,false))throw Error("up")};
  const until=async(fn)=>{for(let i=0;i<50;i++){if(fn())return;await delay(60)}throw Error("timeout")};
  try{
- p.player={nick:"TestPlayer"};launchHub();select("civil");
+ p.player={nick:"TestPlayer"};launchHub();p.route.AutoLoad=false;select("civil");
  document.querySelector("#routeOn").click();
  await until(()=>lastRoute?.Stage?.startsWith("Готово"));
  if(!await walkFixture())throw Error("receiver");

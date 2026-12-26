@@ -177,11 +177,11 @@ func (f frame) readPanel(g grid, nslots int) trunkView {
 				p = g.at(120+(i-nslots/2)*80, 80)
 			}
 			probe.centers[i] = p
-			if f.empty(p, g.pitch) {
-				probe.cells[i] = vacant
-				n++
-			} else if f.search(grid{p, g.pitch}, 0, 0, 4, stored, 36, func(a grid) bool { return f.carton(a.origin, g.pitch) }) {
+			if f.search(grid{p, g.pitch}, 0, 0, 4, stored, 36, func(a grid) bool { return f.carton(a.origin, g.pitch) }) {
 				probe.cells[i] = packed
+				n++
+			} else if f.empty(p, g.pitch) {
+				probe.cells[i] = vacant
 				n++
 			}
 			if f.outline(p, g.pitch) {

@@ -413,6 +413,11 @@ async function run() {
       style: "#island,#hud{visibility:hidden}",
     });
     assert.equal(await page.evaluate(() => rc.Repeat), 3);
+    assert.equal(await page.evaluate(() => rc.AutoLoad), true);
+    assert.equal(
+      await page.evaluate(() => rc.Delay),
+      await page.evaluate(() => p.cargo.delay),
+    );
     assert.match(await page.textContent("#routeMeta"), /действий 18/);
     await page.evaluate(() => hot(p.panic));
     await page.waitForFunction(

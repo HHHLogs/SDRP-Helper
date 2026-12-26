@@ -10,8 +10,9 @@ import (
 func (r *vehicleRun) route(l layout, next int, now time.Time) decision {
 	r.pending = next
 	r.unchanged = 0
+	r.retries = 2
 	r.confirmations = 0
-	r.switchRetry = now.Add(2 * time.Second)
+	r.switchRetry = now.Add(1400 * time.Millisecond)
 	r.deadline = now.Add(6 * time.Second)
 	return r.switchDot(l)
 }
@@ -40,14 +41,17 @@ func (r *vehicleRun) inspectPanel(l layout, v trunkView, now time.Time) decision
 	if next := r.checked.next(r.current); next != 0 {
 		return r.route(l, next, now)
 	}
+	if r.full.next(6) == 0 {
+		return decision{done: true, status: "Все отсеки заполнены"}
+	}
+	return fail(r.missing())
+}
+func (r *vehicleRun) missing() string {
 	var missing []string
 	for i, ok := range r.full {
 		if !ok {
 			missing = append(missing, strconv.Itoa(i+1))
 		}
 	}
-	if len(missing) == 0 {
-		return decision{done: true, status: "Все отсеки заполнены"}
-	}
-	return fail("Свободны · " + strings.Join(missing, ", "))
+	return "Свободны · " + strings.Join(missing, ", ")
 }

@@ -18,6 +18,7 @@ type vehicleRun struct {
 	current, pending int
 	full             compartments
 	unchanged        int
+	retries          int
 	switchRetry      time.Time
 	deadline         time.Time
 	confirmations    int
@@ -34,7 +35,7 @@ func (r *vehicleRun) open(n int, now time.Time) {
 }
 
 func (r *vehicleRun) frame(l layout, state string, now time.Time) decision {
-	n, _ := strconv.Atoi(strings.TrimPrefix(state, "Выбран отсек "))
+	n := r.selection(l, state)
 	if state == "" {
 		return fail("Меню отсеков закрыто")
 	}
@@ -45,11 +46,15 @@ func (r *vehicleRun) frame(l layout, state string, now time.Time) decision {
 		if n != 0 && n != r.pending && n != r.current {
 			return fail("Выбран другой отсек")
 		}
-		// One retry is allowed only when the old dot remains selected.
+		// Retry only on a stable old selection. Never toggle the target.
 		if n == r.current && !r.switchRetry.IsZero() {
 			r.unchanged++
 			if r.unchanged >= 3 && !now.Before(r.switchRetry) {
 				r.switchRetry = time.Time{}
+				if r.retries > 1 {
+					r.switchRetry = now.Add(2 * time.Second)
+				}
+				r.retries--
 				return r.switchDot(l)
 			}
 		} else {
@@ -149,7 +154,8 @@ func (r *vehicleRun) tracked(v trunkView) bool {
 // Re-read the slot after the cursor glide, immediately before mouse down.
 func (r *vehicleRun) slotReady(f frame, click image.Point) bool {
 	v := f.readPanel(r.grid, r.size)
-	return v.red < 9 && v.cells[r.slot] == vacant && v.centers[r.slot] == click &&
+	c := grid{click, r.grid.pitch}
+	return f.ink(c, -14, 21, 29, 12) >= 30 && v.red < 9 && v.cells[r.slot] == vacant && v.centers[r.slot] == click &&
 		((r.attempts == 1 && !(v.selected == r.slot+1 && v.backpack)) || (!v.backpack && v.selected == 0) || (v.backpack && v.selected > 0 && v.selected != r.slot+1))
 }
 
@@ -208,4 +214,77 @@ func (r *vehicleRun) switchDot(l layout) decision {
 		return fail("Не вижу точку следующего отсека")
 	}
 	return decision{click: t.point, status: fmt.Sprintf("Переход в отсек %d", r.pending)}
+}
+
+// The engine has a unique row of three. Reject a cropped row of the
+// seven-slot grid, even if its other row has only stored boxes.
+func (r *vehicleRun) selection(l layout, state string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(state, "Выбран отсек "))
+	if n != 0 || state != "Меню отсеков" || !(r.pending == 4 || r.pending == 0 && r.current == 4) {
+		return n
+	}
+	if r.grid.pitch > 0 && r.current == 4 && r.pending == 0 {
+		v := l.readPanel(r.grid, 3)
+		if v.red >= 9 || r.tracked(v) {
+			return 4
+		}
+	}
+	g, ok := l.smallGrid(l.s, 3)
+	if !ok {
+		return 0
+	}
+	for _, p := range []image.Point{g.at(-40, 80), g.at(280, 80), g.at(0, 0), g.at(80, 0), g.at(160, 0), g.at(240, 0), g.at(0, 160), g.at(80, 160), g.at(160, 160), g.at(240, 160)} {
+		if l.empty(p, g.pitch) || l.search(grid{p, g.pitch}, 0, 0, 4, stored, 36, func(a grid) bool { return l.carton(a.origin, g.pitch) }) {
+			return 0
+		}
+	}
+	return 4
+}
+
+func (r *vehicleRun) dotReady(l layout, state string, click image.Point) bool {
+	if state == "" || r.pending < 1 || r.pending > len(slots) {
+		return false
+	}
+	n := r.selection(l, state)
+	if n != r.current && n != 0 {
+		return false
+	}
+	t, ok := resolve(l, "cargo", strconv.Itoa(r.pending))
+	// Tooltips may shift the fitted origin by a few pixels. Verify the
+	// actual cursor position against the white disc, not just its estimate.
+	d := click.Sub(t.point)
+	limit := max(2, int(l.s*6))
+	red, green, blue := l.color(click.X, click.Y)
+	return ok && d.X*d.X+d.Y*d.Y <= limit*limit && min(red, green, blue) > 185
+}
+
+// Revalidate the original panel when the cursor itself hides the disc.
+func (r *vehicleRun) hoverReady(original layout, click image.Point) bool {
+	t, ok := resolvePoint(original, r.pending)
+	if !ok || t != click {
+		return false
+	}
+	state := original.vehicleHover(r.pending)
+	if state == "" {
+		return false
+	}
+	n := r.selection(original, state)
+	if n != r.current && n != 0 {
+		return false
+	}
+	// Require a portion of the white disc around the cursor.
+	p := slots[r.pending-1]
+	return original.count(p.X-6, p.Y-6, 13, 13, 1, white) >= 32
+}
+func resolvePoint(l layout, n int) (image.Point, bool) {
+	if n < 1 || n > len(slots) {
+		return image.Point{}, false
+	}
+	p := slots[n-1]
+	return image.Pt(int(l.x+float64(p.X)*l.s), int(l.y+float64(p.Y)*l.s)), true
+}
+
+func (r *vehicleRun) itemReady(f frame, click image.Point) bool {
+	v := f.readPanel(r.grid, r.size)
+	return v.red < 9 && v.cells[r.slot] == vacant && v.selected == r.slot+1 && v.backpack && v.box == click
 }

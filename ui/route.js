@@ -18,7 +18,8 @@ function routeOptions(raw = {}) {
     Mode: raw.playerVersion && raw.Mode === "play" ? "play" : "record",
     Name: raw.playerVersion ? raw.Name || "" : "",
     title: raw.playerVersion ? raw.title || "" : "Маршрут 1",
-    Repeat: raw.Repeat || 1,
+    Repeat: raw.Repeat || 5,
+    AutoLoad: raw.AutoLoad ?? true,
     Clicks: !!raw.Clicks,
     Limit: raw.Limit || 300,
   };
@@ -35,7 +36,11 @@ async function routeAction(action) {
   const r = p.route,
     epoch = ++routeEpoch;
   if (routeTimer) clock.clear(routeTimer);
-  const cmd = { ...r, Name: r.Mode === "record" ? r.title : r.Name };
+  const cmd = {
+    ...r,
+    Delay: p.cargo.delay,
+    Name: r.Mode === "record" ? r.title : r.Name,
+  };
   let s;
   try {
     s = await sdRoute(action, r.bind, JSON.stringify(cmd));
@@ -103,7 +108,7 @@ async function routeAction(action) {
       r.Name = "";
     }
     if (
-      s.Success &&
+      (s.Success || s.Saved) &&
       r.Mode === "record" &&
       s.Routes?.some((t) => t.Name === r.title.trim())
     ) {
@@ -122,23 +127,28 @@ async function routeAction(action) {
   if (
     action === "toggle" ||
     (lastRoute?.Running &&
-      (!s.Running || (s.Stage !== lastRoute.Stage && s.Count === 0))) ||
+      (!s.Running ||
+        (s.Stage !== lastRoute.Stage && (s.Loading || s.Count === 0)))) ||
     (s.Error && s.Error !== lastRoute?.Error)
   )
     hud("route", s.Error || s.Stage, color);
   lastRoute = s;
   if (r.enabled)
-    routeTimer = clock.set(s.Running ? 300 : 1000, () => routeAction("status"));
+    routeTimer = clock.set(s.Loading ? 150 : s.Running ? 300 : 1000, () =>
+      routeAction("status"),
+    );
 }
 function routeFields() {
   const recording = p.route.Mode === "record";
   $("routeRecord").hidden = !recording;
   $("routePlay").hidden = recording;
-  $("routeLoops").hidden = recording;
+  $("routeLoops").hidden = recording && !p.route.AutoLoad;
   $("routeDelete").hidden = recording || !p.route.Name;
-  $("routeHint").textContent = recording
-    ? "Встаньте у машины в San Diego. Нажмите бинд, пройдите маршрут и нажмите ещё раз для сохранения."
-    : "Вернитесь в исходную точку с тем же направлением камеры. Бинд запускает и останавливает повтор.";
+  $("routeHint").textContent = p.route.AutoLoad
+    ? "Закончите путь у машины с открытым отсеком. После сохранения и каждого прохода Helper запустит загрузку. При нехватке коробок повторит путь до лимита."
+    : recording
+      ? "Встаньте у машины в San Diego. Нажмите бинд, пройдите маршрут и нажмите ещё раз для сохранения."
+      : "Вернитесь в исходную точку с тем же направлением камеры. Бинд запускает и останавливает повтор.";
 }
 function mountRoute() {
   const r = p.route;
@@ -158,6 +168,7 @@ function mountRoute() {
  <label id="routeRecord">Название<input name="title" maxlength="32" placeholder="Мой маршрут" value="${esc(r.title)}"></label>
  <div id="routeLoops">${num("Repeat", "Повторений", 1, 50)}</div>${num("Limit", "Лимит, с", 10, 3600)}
  <label>Запись и повтор ЛКМ <input type="checkbox" class="switch" name="Clicks" ${r.Clicks ? "checked" : ""} style="width:43px"></label>
+ <label>Загрузка после пути · ${esc(p.cargo.bind)} <input type="checkbox" class="switch" name="AutoLoad" ${r.AutoLoad ? "checked" : ""} style="width:43px"></label>
  <button id="routeDelete">Удалить запись</button>
  </fieldset><p id="routeHint"></p>
  <small>WASD · Shift · пробел · E/F · ←/→. Сохраняйте ракурс. ПКМ, Esc и потеря фокуса отменяют маршрут. Включайте только с разрешения игры.</small>

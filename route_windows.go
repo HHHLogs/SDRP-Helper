@@ -35,6 +35,7 @@ func walkKeyboard(v uintptr, down bool) (winInput, bool) {
 }
 
 type walker struct {
+	cargo routeCargo
 	sync.Mutex
 	path    string
 	enabled bool
@@ -139,6 +140,8 @@ func (w *walker) stop(stage, reason string, success bool) {
 		w.apply(walkStep{})
 	}
 	w.status.Running = false
+	w.status.Loading = false
+	w.cargo = routeCargo{}
 	w.status.Stage, w.status.Error, w.status.Success = stage, reason, success
 	if success {
 		w.status.Percent = 100
@@ -190,6 +193,10 @@ func (w *walker) tick(ms int) {
 		}
 		return
 	}
+	if w.status.Loading {
+		return
+	}
+	previous := w.replay.cycles
 	done, reason := w.replay.advance(*t, ms, w.opts.Repeat, w.apply)
 	w.status.Count = w.replay.index
 	if done {
@@ -199,6 +206,8 @@ func (w *walker) tick(ms int) {
 	w.status.Percent = min(100, 100*(w.replay.cycles*t.duration()+ms-w.replay.base)/(w.opts.Repeat*t.duration()))
 	if reason != "" {
 		w.stop("Стоп", reason, false)
+	} else if w.opts.AutoLoad && w.replay.cycles > previous {
+		w.beginCargo(time.Now())
 	} else if done {
 		w.stop("Воспроизведение завершено", "", true)
 	}
@@ -245,7 +254,14 @@ func (w *walker) toggle(key, raw string) string {
 			return ""
 		}
 		w.tapes = next
-		w.stop("Маршрут сохранён", "", true)
+		w.status.Saved = true
+		if w.opts.AutoLoad {
+			w.opts.Mode = "play"
+			w.status.Percent = 0
+			w.beginCargo(time.Now())
+		} else {
+			w.stop("Маршрут сохранён", "", true)
+		}
 		return ""
 	}
 	h := armed.window
@@ -290,7 +306,7 @@ func (w *walker) toggle(key, raw string) string {
 		if selected.summary().Clicks && !o.Clicks {
 			return "Разрешите клики в настройках маршрута"
 		}
-		if selected.duration()*o.Repeat > o.Limit*1000 {
+		if !o.AutoLoad && selected.duration()*o.Repeat > o.Limit*1000 {
 			return "Увеличьте лимит времени"
 		}
 		stage = "Повтор · " + o.Name
@@ -331,6 +347,8 @@ func bindRoute(dir string) func() {
 			if action == "disable" {
 				w.enabled = false
 			}
+		case "status":
+			w.cargoTick()
 		case "toggle":
 			defer physicalPixels()()
 			reason = w.toggle(key, raw)

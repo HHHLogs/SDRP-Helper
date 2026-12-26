@@ -26,6 +26,8 @@ type walkTape struct {
 	Steps         []walkStep
 }
 type walkOptions struct {
+	AutoLoad      bool
+	Delay         int
 	Mode, Name    string
 	Limit, Repeat int
 	Clicks        bool
@@ -36,6 +38,7 @@ type walkSummary struct {
 	Clicks          bool
 }
 type walkStatus struct {
+	Loading, Saved                           bool
 	Running, Success                         bool
 	Stage, Error                             string
 	Seconds, Percent, Count, Cycles, Presses int

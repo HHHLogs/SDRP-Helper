@@ -65,11 +65,18 @@ func (l layout) count(x, y, w, h, step int, c tint) int {
 
 var slots = []image.Point{{45, 182}, {115, 142}, {218, 142}, {279, 182}, {221, 252}, {113, 252}}
 
-func (l layout) vehicle() string {
+func (l layout) vehicle() string { return l.vehicleHover(0) }
+
+// Only used on the previously validated layout during a glide. The hovered
+// disc can be obscured by the hand cursor. Keep all other anchors mandatory.
+func (l layout) vehicleHover(hover int) string {
 	if !l.check(282, 42, red) || !l.check(302, 56, red) || !l.check(178, 196, dark) && !l.check(195, 191, dark) {
 		return ""
 	}
-	for _, p := range slots {
+	for i, p := range slots {
+		if i+1 == hover {
+			continue
+		}
 		if !l.check(p.X, p.Y, white) || !l.check(p.X-12, p.Y, dark) {
 			return ""
 		}

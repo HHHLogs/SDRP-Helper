@@ -2,7 +2,7 @@ package main
 
 import (
 	"image"
-	"strconv"
+
 	"strings"
 	"time"
 	"unsafe"
@@ -166,7 +166,7 @@ func trunkTick(key string, delay int, start bool) observation {
 		}
 		trunkHWND = armed.window
 		armed.window = 0
-		trunkRun = &vehicleRun{verify: true, resume: progress.full != (compartments{}), full: progress.full, loading: loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}}
+		trunkRun = newTrunk(delay)
 	}
 	if trunkRun == nil {
 		return observation{Error: "Загрузка остановлена"}
@@ -177,8 +177,14 @@ func trunkTick(key string, delay int, start bool) observation {
 	}
 	return r
 }
+func newTrunk(delay int) *vehicleRun {
+	return &vehicleRun{verify: true, resume: progress.full != (compartments{}), full: progress.full, loading: loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}}
+}
+
 func trunkFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observation {
-	q := trunkRun
+	return loadFrame(trunkRun, h, f, rect, refresh)
+}
+func loadFrame(q *vehicleRun, h uintptr, f frame, rect [4]int32, refresh func() bool) observation {
 	if q == nil {
 		return observation{Error: "Загрузка остановлена"}
 	}
@@ -200,14 +206,7 @@ func trunkFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observat
 					return "Не удалось проверить отсек"
 				}
 				latest, current := locate(f, "cargo")
-				if current == "" {
-					return "Меню отсеков закрыто"
-				}
-				if current != state {
-					return switching
-				}
-				next, ok := resolve(latest, "cargo", strconv.Itoa(q.pending))
-				if !ok || next.point != d.click {
+				if !q.dotReady(latest, current, d.click) && !(current == "" && q.hoverReady(menu, d.click)) {
 					return switching
 				}
 				return ""
@@ -217,8 +216,8 @@ func trunkFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observat
 				if !refresh() {
 					return "Не удалось проверить слот"
 				}
-				_, current := locate(f, "cargo")
-				if current != state {
+				latest, current := locate(f, "cargo")
+				if q.selection(latest, current) != q.current {
 					return "Отсек закрыт или сменился"
 				}
 				if !q.slotReady(f, d.click) {
@@ -226,6 +225,22 @@ func trunkFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observat
 				}
 				return ""
 			}
+		} else if q.stage == "fill" {
+			t.beforeClick = func() string {
+				if !refresh() {
+					return "Не удалось проверить рюкзак"
+				}
+				latest, current := locate(f, "cargo")
+				if q.selection(latest, current) != q.current || !q.itemReady(f, d.click) {
+					return "Предмет или слот изменился"
+				}
+				return ""
+			}
+		}
+		if q.pending != 0 {
+			// Hover tooltips can cover the engine dot, including after a
+			// cancelled click. Move away before checking the new selection.
+			defer leaveDot(h, menu, d.click)
 		}
 		if reason := checkedInput(h, rect, t); reason != "" {
 			if reason == switching {
@@ -239,4 +254,18 @@ func trunkFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observat
 		}
 	}
 	return observation{Window: h, State: d.status, Done: d.done}
+}
+
+func leaveDot(h uintptr, l layout, click image.Point) {
+	p := point{int32(click.X), int32(click.Y)}
+	dest := point{int32(l.x + 160*l.s), int32(l.y + 93*l.s)}
+	if call("ClientToScreen", h, uintptr(unsafe.Pointer(&p))) == 0 || call("ClientToScreen", h, uintptr(unsafe.Pointer(&dest))) == 0 {
+		return
+	}
+	glide(p, dest, time.Sleep, func(prev, next point) string {
+		if call("GetForegroundWindow") != h || hotkeyPending() || modifiersHeld() || !cursorAt(prev) || !visibleAt(h, next) || call("SetCursorPos", uintptr(next.X), uintptr(next.Y)) == 0 {
+			return "stop"
+		}
+		return ""
+	})
 }

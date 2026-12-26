@@ -205,6 +205,12 @@ function cancelCapture() {
   capture = null;
 }
 window.hot = (key) => {
+  if (!capture && app.role === "civil" && window.sdRoute && p.route.enabled) {
+    if (key === p.cargo.bind && lastRoute?.Running)
+      return routeAction("cancel");
+    if (key === p.route.bind && active(app.mods.cargo))
+      return warn("Сначала остановите загрузку");
+  }
   if (key === p.panic && window.sdRoute && p.route.enabled) {
     cancelCapture();
     routeAction("cancel");
