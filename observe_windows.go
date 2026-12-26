@@ -98,6 +98,14 @@ func captureMenu(id string, previous uintptr, action string) observation {
 		for x := 0; x < w; x += 32 {
 			r, g, b := f.color(x, y)
 			if r+g+b > 24 {
+				if id == "monitor" {
+					for _, name := range []string{"cargo", "free", "border"} {
+						if _, state := locate(f, name); state != "" {
+							return observation{State: state}
+						}
+					}
+					return observation{}
+				}
 				if id == "trunk" {
 					return trunkFrame(h, f, rect, refresh)
 				}
@@ -149,7 +157,7 @@ func trunkTick(key string, delay int, start bool) observation {
 		}
 		trunkHWND = armed.window
 		armed.window = 0
-		trunkRun = &vehicleRun{full: progress.full, loading: loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}}
+		trunkRun = &vehicleRun{verify: true, resume: progress.full != (compartments{}), full: progress.full, loading: loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}}
 	}
 	if trunkRun == nil {
 		return observation{Error: "Загрузка остановлена"}

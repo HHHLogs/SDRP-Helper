@@ -26,6 +26,7 @@ function setup(id = "free", cfg = {}) {
     }
     t = end;
   }
+  if (id === "cargo") p.cargo.panels = 1;
   Object.assign(p[id], { enabled: true }, cfg);
   const engine = new Engine(
     p,
@@ -346,4 +347,49 @@ test("faster defaults migrate once and preserve custom delays", () => {
   assert.equal(p.border.delay, 350);
   p.cargo.delay = 450;
   assert.equal(settings(p).cargo.delay, 450);
+});
+test("fuel respects tank capacity and cost", () => {
+  const { m, press, advance } = setup("fuel", {
+    spend: 20,
+    price: 4,
+    liters: 30,
+  });
+  press();
+  advance(4000);
+  assert.equal(m.state, "Completed");
+  assert.equal(m.data.value, 5);
+  m.cfg.level = 100;
+  press();
+  assert.equal(m.state, "Stopped");
+});
+test("garage selection and favourite persist", () => {
+  const { m, press, advance, engine } = setup("garage", {
+    cars: [{ name: "A", star: true }],
+    car: "A",
+  });
+  press();
+  advance(1000);
+  assert.equal(m.state, "Completed");
+  assert.deepEqual(settings(engine.p).garage.cars, m.cfg.cars);
+});
+test("storage checks capacity and inventory before transfer", () => {
+  const { m, press, advance } = setup("storage", { capacity: 10, used: 10 });
+  press();
+  assert.equal(m.state, "Stopped");
+  m.cfg.used = 1;
+  m.cfg.supply = 0;
+  press();
+  assert.equal(m.state, "Stopped");
+  m.cfg.supply = 12;
+  m.cfg.out = true;
+  press();
+  advance(4000);
+  assert.equal(m.data.value, 5);
+});
+test("six panel simulation fills fourteen cells", () => {
+  const { m, press, advance } = setup("cargo", { panels: 6, stock: 14 });
+  press();
+  advance(60000);
+  assert.equal(m.state, "Completed");
+  assert.equal(m.data.slots.length, 14);
 });

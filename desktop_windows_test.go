@@ -42,7 +42,7 @@ func TestDesktop(t *testing.T) {
 			view.Destroy()
 		})
 		view.Init(`window.addEventListener('sd-ready',async()=>{
- p.free.enabled=true;p.free.delay=85;select("civil")
+ p.player={nick:"TestPlayer"};launchHub();p.free.enabled=true;p.free.delay=85;select("civil")
  await sdKeys(bindings())
  await testMinimize(await window.sdProbe())
  clock.set(2200,()=>testFinish(app.mods.free.state))
@@ -53,4 +53,27 @@ func TestDesktop(t *testing.T) {
 	if !finished {
 		t.Fatal("desktop test did not complete")
 	}
+}
+
+func TestWindowsServices(t *testing.T) {
+	data, err := protect([]byte("test only"), false)
+	if err != nil || string(data) == "test only" {
+		t.Fatal("DPAPI", err)
+	}
+	plain, err := protect(data, true)
+	if err != nil || string(plain) != "test only" {
+		t.Fatal("DPAPI read", err)
+	}
+	s := services{dir: t.TempDir()}
+	if msg := s.start(true, false, false, ""); msg != "" {
+		t.Fatal(msg)
+	}
+	defer s.shutdown()
+	for i := 0; i < 60; i++ {
+		if s.read().Screen != "" {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("no monitor snapshot")
 }

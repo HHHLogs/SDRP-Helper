@@ -26,7 +26,34 @@ const catalog = {
     bind: "F8",
     run: cargo,
     scene: "cargo",
-    fields: ["stock", "full"],
+    fields: ["stock", "full", "panels"],
+  },
+  fuel: {
+    role: "civil",
+    name: "Заправка",
+    desc: "Объём и лимит расходов · стенд",
+    bind: "F2",
+    run: refuel,
+    scene: "service",
+    fields: ["level", "liters", "price", "spend"],
+  },
+  garage: {
+    role: "civil",
+    name: "Гараж",
+    desc: "Выбор автомобиля · стенд",
+    bind: "F3",
+    run: garage,
+    scene: "service",
+    fields: [],
+  },
+  storage: {
+    role: "civil",
+    name: "Хранилище",
+    desc: "Перенос предметов · стенд",
+    bind: "F4",
+    run: storage,
+    scene: "service",
+    fields: ["quantity", "capacity", "used", "supply"],
   },
   hold: {
     role: "police",
@@ -52,7 +79,17 @@ const limits = {
   budget: [0, 10000, 500],
   target: [0, 10000, 300],
   stock: [0, 100, 8],
-  full: [0, 7, 0],
+  full: [0, 14, 0],
+  panels: [1, 6, 6],
+  level: [0, 100, 30],
+  liters: [1, 100, 40],
+  price: [1, 1000, 4],
+  spend: [0, 100000, 200],
+  quantity: [1, 999, 5],
+  capacity: [1, 999, 20],
+  used: [0, 999, 5],
+  supply: [0, 999, 12],
+  position: [5, 95, 50],
   seconds: [1, 60, 12],
   duration: [1, 10, 3],
   size: [75, 150, 100],
@@ -64,6 +101,14 @@ const validKey = (k) =>
     k,
   );
 const ids = Object.keys(catalog);
+const utilities = {
+  profile: "Ctrl+Alt+P",
+  homes: "Ctrl+Alt+H",
+  season: "Ctrl+Alt+R",
+  monitor: "Ctrl+Alt+M",
+  bot: "Ctrl+Alt+T",
+};
+const allKeys = [...ids, ...Object.keys(utilities)];
 function settings(raw = {}) {
   const p = { timingVersion: 2, panic: "Ctrl+Shift+X", hud: {} };
   function read(obj, names) {
@@ -75,7 +120,7 @@ function settings(raw = {}) {
       }),
     );
   }
-  p.hud = read(raw?.hud, ["duration", "size", "opacity"]);
+  p.hud = read(raw?.hud, ["duration", "size", "opacity", "position"]);
   for (const id of ids) {
     const r = raw?.[id];
     p[id] = {
@@ -86,10 +131,26 @@ function settings(raw = {}) {
       ...(raw?.timingVersion == null && r?.delay === 450 ? { delay: 180 } : {}),
     };
   }
-  const binds = [raw?.panic, ...ids.map((id) => raw?.[id]?.bind)];
+  p.player = raw?.player || null;
+  p.history = Array.isArray(raw?.history) ? raw.history.slice(-60) : [];
+  p.homes = Array.isArray(raw?.homes) ? raw.homes.slice(0, 30) : [];
+  p.event = raw?.event || null;
+  p.system = { ...raw?.system };
+  p.garage.cars = Array.isArray(raw?.garage?.cars)
+    ? raw.garage.cars.slice(0, 24)
+    : [];
+  p.garage.car = raw?.garage?.car || "";
+  p.storage.item = raw?.storage?.item || "Инструменты";
+  p.storage.out = !!raw?.storage?.out;
+  for (const [id, bind] of Object.entries(utilities))
+    p[id] = { enabled: raw?.[id]?.enabled === true, bind };
+  const binds = [
+    raw?.panic || p.panic,
+    ...allKeys.map((id) => raw?.[id]?.bind || p[id].bind),
+  ];
   if (binds.every(validKey) && new Set(binds).size === binds.length) {
     p.panic = binds[0];
-    ids.forEach((id, i) => (p[id].bind = binds[i + 1]));
+    allKeys.forEach((id, i) => (p[id].bind = binds[i + 1]));
   }
   return p;
 }
@@ -255,6 +316,8 @@ class Session {
     this.cancel();
     this.open = false;
     this.data = null;
+    if (catalog[this.id].scene === "service")
+      return this.finish("Stopped", "Доступно в режиме разработчика");
     if (this.id === "hold")
       return this.finish("Error", "Нет образца удержания");
     if (this.id === "border" && this.action === "auto") return this.negotiate();
@@ -393,7 +456,10 @@ function cargo(m) {
   const d = m.data,
     o = m.options;
   d.stock = o.stock;
-  d.slots = Array.from({ length: 7 }, (_, i) => (i < o.full ? 100 : 0));
+  d.sizes = [7, 1, 1, 3, 1, 1].slice(0, o.panels);
+  d.slots = Array.from({ length: d.sizes.reduce((a, b) => a + b) }, (_, i) =>
+    i < o.full ? 100 : 0,
+  );
   d.queue = d.slots.flatMap((p, i) => (p < 100 ? [i] : []));
   d.paused = false;
   d.progress = (slot, value) => {
@@ -411,14 +477,14 @@ function cargo(m) {
     const i = d.queue[0];
     d.progress(i, d.slots[i] + 10);
     if (m.state === "Waiting" && !d.paused)
-      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0]], pulse);
+      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0] % 7], pulse);
   }
   d.pause = () => {
     if (m.state !== "Waiting") return;
     d.paused = !d.paused;
     m.cancel();
     if (!d.paused)
-      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0]], pulse);
+      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0] % 7], pulse);
     m.update("Waiting");
   };
   function next() {
@@ -427,10 +493,61 @@ function cargo(m) {
     m.update("Running");
     m.later(o.delay, () => {
       m.update("Waiting");
-      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0]], pulse);
+      m.later([110, 170, 80, 135, 95, 190, 120][d.queue[0] % 7], pulse);
     });
   }
   next();
+}
+function service(m, label, total, complete) {
+  const d = m.data;
+  d.label = label;
+  d.value = 0;
+  d.total = total;
+  function pulse() {
+    d.value = Math.min(total, d.value + Math.ceil(total / 12));
+    if (d.value === total) return m.finish("Completed", complete);
+    m.update("Running");
+    m.later(m.options.delay, pulse);
+  }
+  m.update("Running");
+  m.later(m.options.delay, pulse);
+}
+function refuel(m) {
+  const o = m.options,
+    d = m.data;
+  d.label = "Колонка · бак 100 л";
+  d.menu = { title: "Топливо", level: o.level, price: o.price };
+  d.total = Math.min(o.liters, 100 - o.level, Math.floor(o.spend / o.price));
+  d.value = 0;
+  if (!d.total)
+    return m.finish(
+      "Stopped",
+      o.level === 100 ? "Бак полон" : "Недостаточный лимит",
+    );
+  service(
+    m,
+    d.label,
+    d.total,
+    "Заправлено " + d.total + " л · $" + d.total * o.price,
+  );
+}
+function garage(m) {
+  const o = m.options;
+  m.data.label = "Гараж";
+  m.later(o.delay, () => {
+    if (!o.car || !o.cars.some((c) => c.name === o.car))
+      return m.finish("Stopped", "Выберите автомобиль");
+    service(m, "Выезд · " + o.car, 1, "Автомобиль выдан");
+  });
+}
+function storage(m) {
+  const o = m.options;
+  m.data.label = o.item + " · " + (o.out ? "из хранилища" : "в хранилище");
+  if (o.used > o.capacity || o.quantity > o.capacity - o.used)
+    return m.finish("Stopped", "Недостаточно места");
+  if (o.quantity > o.supply)
+    return m.finish("Stopped", "Недостаточно предметов");
+  service(m, m.data.label, o.quantity, "Перенесено · " + o.quantity);
 }
 if (typeof module !== "undefined")
   module.exports = { Engine, settings, catalog, active, validKey };

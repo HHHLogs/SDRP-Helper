@@ -1,0 +1,487 @@
+// Local player notebook. Empty values are unknown, including undefined ratios.
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const stats = {
+  hours: "Часы в игре",
+  kills: "Убийства",
+  deaths: "Смерти",
+  arrests: "Аресты",
+  balance: "Баланс, $",
+};
+const kd = (v) =>
+  v.kills != null && v.deaths > 0 ? (v.kills / v.deaths).toFixed(2) : "—";
+const started = Date.now();
+const elapsed = (ms) =>
+  [
+    Math.floor(ms / 3600000),
+    Math.floor(ms / 60000) % 60,
+    Math.floor(ms / 1000) % 60,
+  ]
+    .map((x) => String(x).padStart(2, "0"))
+    .join(":");
+const tabs = {
+  profile: "Профиль",
+  homes: "Недвижимость",
+  season: "Награды",
+  monitor: "Монитор",
+  bot: "Telegram",
+  dev: "Стенд",
+};
+let currentTab = "",
+  latest = {},
+  isOpen = false,
+  monitorJob,
+  seasonJob,
+  devStatus = "",
+  pinned = false;
+function profileForm(el) {
+  const v = p.player || {};
+  el.innerHTML = `<form id="profileForm"><div class="eyebrow">SAN DIEGO　 /　 ПРОФИЛЬ</div><h2>${p.player ? "Изменить данные" : "Профиль игрока"}</h2><p>Укажите никнейм. Остальные поля можно оставить пустыми.</p>
+ <div class="formgrid"><label>Никнейм Roblox<input name="nick" maxlength="32" required pattern=".*\\S.*" value="${esc(v.nick)}" placeholder="Ваш никнейм"></label>
+ ${Object.entries(stats)
+   .map(
+     ([k, title]) =>
+       `<label>${title}<input type="number" name="${k}" min="0" max="999999999999" step="${k === "hours" ? 0.1 : 1}" value="${esc(v[k])}" placeholder="Нет данных"></label>`,
+   )
+   .join("")}
+ <label>Дополнительная статистика<input name="extra" maxlength="140" value="${esc(v.extra)}" placeholder="Например, количество побед"></label><label>Убийства / смерти<output id="ratio">${kd(v)}</output></label></div>
+ <div class="line"><small>Хранится на этом устройстве</small><button class="accent">${p.player ? "Сохранить" : "Создать профиль"} ${svg("arrow")}</button></div></form>`;
+  const form = $("profileForm");
+  const read = () => {
+    const data = Object.fromEntries(new FormData(form));
+    for (const k in stats) data[k] = data[k] === "" ? null : Number(data[k]);
+    return data;
+  };
+  form.oninput = () => ($("ratio").textContent = kd(read()));
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const first = !p.player;
+    p.player = read();
+    p.player.nick = p.player.nick.trim();
+    if (!p.player.nick) return;
+    p.history = [...p.history, { ...p.player, date: Date.now() }].slice(-60);
+    save();
+    launchHub();
+    sync();
+    if (!first) panel("profile");
+  };
+}
+function launchHub() {
+  $("onboard").hidden = !!p.player;
+  $("choose").hidden = !p.player || !!app.role;
+  $("island").hidden = $("hubOpen").hidden = !p.player;
+  if (!p.player) return profileForm($("onboard"));
+  $("onboard").replaceChildren();
+  $("hubOpen").textContent = p.player.nick;
+  $("hubOpen").onclick = () => panel("profile");
+  island();
+}
+function island() {
+  if (!p?.player || !app) return;
+  const running = Object.values(app.mods).filter(active);
+  $("island").innerHTML =
+    `<button id="pull" aria-expanded="${isOpen}"><i class="${latest.Active ? "online" : ""}"></i>Roblox · ${esc(latest.State || "Нет данных")}<span>${running.length} активно</span>${svg("down")}</button><div><section><button id="connect">Telegram · ${esc(latest.Telegram || "Выключен")}</button>${running.map((m) => `<button data-end="${m.id}">${catalog[m.id].name} ${svg("close")}</button>`).join("")}</section></div>`;
+  $("island").classList.toggle("expanded", isOpen);
+  $("pull").onclick = () => {
+    isOpen = !isOpen;
+    $("pull").setAttribute("aria-expanded", String(isOpen));
+    $("island").classList.toggle("expanded", isOpen);
+  };
+  $("connect").onclick = () => panel("bot");
+  for (const btn of $("island").querySelectorAll("[data-end]"))
+    btn.onclick = () => app.mods[btn.dataset.end].finish("Stopped");
+}
+function panel(tab) {
+  currentTab = tab;
+  const h = $("hub");
+  document.body.append($("warning"), $("hud"));
+  h.innerHTML = `<button class="x" aria-label="Закрыть">${svg("close")}</button><nav>${Object.entries(
+    tabs,
+  )
+    .map(
+      ([id, name]) =>
+        `<button data-tab="${id}" class="${id === tab ? "chosen" : ""}">${name}</button>`,
+    )
+    .join("")}</nav><section id="content"></section>`;
+  h.querySelector(".x").onclick = () => h.close();
+  h.onclose = () => {
+    currentTab = "";
+    cancelCapture();
+    document.body.append($("warning"), $("hud"));
+  };
+  h.append($("warning"), $("hud"));
+  for (const b of h.querySelectorAll("[data-tab]"))
+    b.onclick = () => panel(b.dataset.tab);
+  if (!h.open) h.showModal();
+  const c = $("content");
+  ({ profile, homes, season, monitor, bot, dev })[tab](c);
+}
+function profile(c) {
+  const v = p.player;
+  c.innerHTML = `<div class="line"><h2>${esc(v.nick)}</h2><button id="edit">Изменить</button></div><div class="metrics">${Object.entries(
+    { ...stats, kd: "K/D" },
+  )
+    .map(
+      ([k, name]) =>
+        `<div><small>${name}</small><b>${k === "kd" ? kd(v) : (v[k]?.toLocaleString("ru") ?? "Нет данных")}</b></div>`,
+    )
+    .join(
+      "",
+    )}</div><p>${esc(v.extra)}</p><p>Сессия Helper · <time id="session"></time></p>
+ <h3>История изменений</h3><select id="metric">${Object.entries(stats)
+   .map(([k, name]) => `<option value="${k}">${name}</option>`)
+   .join("")}</select><div id="plot"></div>`;
+  $("edit").onclick = () => profileForm(c);
+  const draw = () => {
+    const k = $("metric").value;
+    const vals = p.history.filter((x) => x[k] != null);
+    const max = Math.max(...vals.map((x) => x[k]), 1);
+    $("plot").innerHTML = vals.length
+      ? `<div class="plot">${vals.map((x) => `<i style="height:${Math.max(2, (100 * x[k]) / max)}%" title="${esc(x[k])}"></i>`).join("")}</div>${[
+          ...vals,
+        ]
+          .reverse()
+          .map(
+            (x) =>
+              `<div class="record">${new Date(x.date).toLocaleString("ru")}<b>${esc(x[k])}</b></div>`,
+          )
+          .join("")}`
+      : "Нет данных";
+  };
+  $("metric").onchange = draw;
+  draw();
+  clearTimeout(profile.timer);
+  const tick = () => {
+    if (!$("session")) return;
+    $("session").textContent = elapsed(Date.now() - started);
+    profile.timer = setTimeout(tick, 1000);
+  };
+  tick();
+}
+const states = ["Неизвестно", "Заспавнен", "Не заспавнен"];
+function homes(c) {
+  c.innerHTML = `<h2>Недвижимость</h2><p>Состояние отмечается вручную. После перезапуска оно снова неизвестно.</p>
+ <form id="newHome"><input required maxlength="42" placeholder="Название объекта"><button>Добавить</button></form>
+ ${p.homes.map((x, i) => `<div class="record">${esc(x.name)}<select data-house="${i}">${states.map((s, k) => `<option ${x.state === k ? "selected" : ""}>${s}</option>`).join("")}</select><button data-remove="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}
+ ${window.sdProperty ? `<button id="pin">${pinned ? "Скрыть оверлей" : "Показать поверх игры"}</button>` : ""}`;
+  const change = () => {
+    save();
+    homes(c);
+    drawHomes();
+  };
+  $("newHome").onsubmit = (e) => {
+    e.preventDefault();
+    const name = e.target.querySelector("input").value.trim();
+    if (name && p.homes.length < 30) {
+      p.homes.push({ name, state: 0 });
+      change();
+    }
+  };
+  for (const b of c.querySelectorAll("[data-house]"))
+    b.onchange = () => {
+      p.homes[b.dataset.house].state = b.selectedIndex;
+      change();
+    };
+  for (const b of c.querySelectorAll("[data-remove]"))
+    b.onclick = () => {
+      p.homes.splice(+b.dataset.remove, 1);
+      change();
+    };
+  if ($("pin"))
+    $("pin").onclick = () => {
+      pinned = !pinned;
+      homes(c);
+      drawHomes();
+    };
+}
+function drawHomes() {
+  if (!window.sdProperty) return;
+  if (!pinned || !p.homes.length) {
+    pinned = false;
+    return sdProperty("");
+  }
+  const c = document.createElement("canvas"),
+    ctx = c.getContext("2d");
+  c.width = 320;
+  c.height = 44 + Math.min(12, p.homes.length) * 27;
+  ctx.fillStyle = "#111116";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, c.width, c.height, 14);
+  ctx.fill();
+  ctx.fillStyle = "white";
+  ctx.font = "bold 15px Segoe UI";
+  ctx.fillText("Недвижимость · " + p.homes.length, 14, 25);
+  ctx.font = "14px Segoe UI";
+  p.homes.slice(0, 12).forEach((h, i) => {
+    ctx.fillStyle = "#eee";
+    ctx.fillText(h.name, 14, 51 + i * 27, 155);
+    ctx.fillStyle = ["#ffc755", "#42df98", "#ff5163"][h.state];
+    ctx.fillText(states[h.state], 178, 51 + i * 27, 130);
+  });
+  sdProperty(c.toDataURL().split(",")[1]);
+}
+function rewardTime(i) {
+  const start = new Date(p.event.start);
+  start.setDate(start.getDate() + i);
+  return start.getTime();
+}
+function season(c) {
+  const ev = p.event;
+  c.innerHTML = `<h2>${esc(ev?.name || "Зимние награды")}</h2><p>Личный календарь по местному времени. Получите награду в игре и отметьте её здесь.</p>
+ ${ev ? `<div id="calendar"></div><label><input type="checkbox" id="remind" ${ev.notify ? "checked" : ""}>Сообщать о доступности</label><h3>Получено</h3>${ev.days.map((x, i) => (x ? `<p>День ${i + 1} · ${new Date(x).toLocaleString("ru")}</p>` : "")).join("") || "Пока нет отметок"}` : ""}
+ <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="24" required></label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
+  $("newSeason").onsubmit = (e) => {
+    e.preventDefault();
+    const o = Object.fromEntries(new FormData(e.target));
+    p.event = {
+      name: o.name,
+      start: o.start,
+      days: Array(+o.count).fill(null),
+      notify: false,
+    };
+    save();
+    season(c);
+    scheduleRewards();
+  };
+  if (!ev) return;
+  $("remind").onchange = (e) => {
+    ev.notify = e.target.checked;
+    save();
+    scheduleRewards();
+  };
+  clearTimeout(season.timer);
+  function refresh() {
+    if (!$("calendar")) return;
+    const next = ev.days.findIndex((_, i) => rewardTime(i) > Date.now());
+    $("calendar").innerHTML =
+      `<p>${next < 0 ? "Все дни открыты" : "До следующей награды · " + elapsed(rewardTime(next) - Date.now())}</p><div class="days">${ev.days.map((v, i) => `<button data-day="${i}" ${v || rewardTime(i) > Date.now() ? "disabled" : ""}>${i + 1}<small>${v ? "Получено" : rewardTime(i) > Date.now() ? "Закрыто" : "Отметить"}</small></button>`).join("")}</div>`;
+    for (const b of $("calendar").querySelectorAll("button"))
+      b.onclick = () => {
+        ev.days[b.dataset.day] = Date.now();
+        save();
+        season(c);
+        scheduleRewards();
+      };
+    if (next >= 0) season.timer = setTimeout(refresh, 1000);
+  }
+  refresh();
+}
+function scheduleRewards() {
+  if (seasonJob) clock.clear(seasonJob);
+  const ev = p.event;
+  if (!ev?.notify) return;
+  let next = Infinity;
+  ev.days.forEach((x, i) => {
+    if (x) return;
+    const wait = rewardTime(i) - Date.now();
+    if (wait <= 0 && i > (ev.last ?? -1)) {
+      ev.last = i;
+      save();
+      hud("reward", "Доступна награда · день " + (i + 1), "Completed");
+    }
+    if (wait > 0) next = Math.min(wait, next);
+  });
+  if (isFinite(next))
+    seasonJob = clock.set(Math.min(60000, next), scheduleRewards);
+}
+function check(k, text) {
+  return `<label class="option"><input type="checkbox" data-pref="${k}" class="switch" ${p.system[k] ? "checked" : ""}>${text}</label>`;
+}
+function bindSystem(c) {
+  for (const input of c.querySelectorAll("[data-pref]"))
+    input.onchange = async () => {
+      const k = input.dataset.pref;
+      p.system[k] = input.checked;
+      if (k === "auto" || k === "tray") {
+        try {
+          await sdStartup(!!p.system.auto, !!p.system.tray);
+        } catch {
+          input.checked = p.system[k] = !input.checked;
+          warn("Автозапуск не изменён");
+        }
+      } else await startServices();
+      save();
+    };
+}
+async function startServices() {
+  if (!window.sdServices) return;
+  const generation = (startServices.generation =
+    (startServices.generation || 0) + 1);
+  const s = p.system;
+  if (monitorJob) clock.clear(monitorJob);
+  const error = await sdServices(
+    !!s.monitor,
+    !!s.eco,
+    !!s.telegram,
+    s.chat || "",
+  );
+  if (generation !== startServices.generation) return;
+  if (error) {
+    warn(error);
+    s.telegram = false;
+    save();
+    if (currentTab === "bot") panel("bot");
+    return startServices();
+  }
+  async function poll() {
+    const prev = latest.State;
+    const result = await sdSnapshot();
+    if (generation !== startServices.generation) return;
+    latest = result;
+    if (prev && prev !== latest.State && latest.State !== "Выключен")
+      hud(
+        "monitor",
+        latest.State,
+        latest.State === "Запущен" ? "Running" : "Stopped",
+      );
+    island();
+    showSnapshot();
+    if (s.monitor || s.telegram)
+      monitorJob = clock.set(s.eco ? 6000 : 2000, poll);
+  }
+  poll();
+}
+function showSnapshot() {
+  if ($("teleState"))
+    $("teleState").textContent = latest.Telegram || "Выключен";
+  if (!$("snapshot")) return;
+  $("snapshot").innerHTML = Object.entries({
+    Roblox: latest.State,
+    "Окно в фокусе": latest.Active == null ? "—" : latest.Active ? "Да" : "Нет",
+    Экран: latest.Screen,
+    Окно: latest.Window,
+    Меню: latest.Menu,
+    Сессия: latest.Duration,
+  })
+    .map(
+      ([name, value]) =>
+        `<div><small>${name}</small><b>${esc(value || "—")}</b></div>`,
+    )
+    .join("");
+}
+function monitor(c) {
+  c.innerHTML = `<h2>Roblox Monitor</h2><div id="snapshot" class="metrics"></div>${window.sdServices ? check("monitor", "Отслеживать Roblox") + check("eco", "Экономичный режим") + check("auto", "Запускать вместе с Windows") + check("tray", "При автозапуске сворачивать в трей") : "<p>Мониторинг процесса доступен в приложении Windows.</p>"}<p>При включённом Telegram мониторинг также работает. Сетевые ошибки видны только по заголовкам окон Roblox.</p><h3>Журнал событий</h3><pre id="logs"></pre>`;
+  bindSystem(c);
+  showSnapshot();
+  if (window.sdLogRead)
+    sdLogRead().then((s) => {
+      if ($("logs")) $("logs").textContent = s.slice(-3500) || "Нет событий";
+    });
+}
+function bot(c) {
+  c.innerHTML = `<h2>Telegram Monitor</h2><p id="teleState"></p><p>Используйте отдельного бота. Откройте личный чат с ним и отправьте /start. Команды доступны только в указанном чате.</p>`;
+  showSnapshot();
+  if (!window.sdTelegram) {
+    c.append("Настройка доступна в Windows. В браузере токены не принимаются.");
+    return;
+  }
+  c.insertAdjacentHTML(
+    "beforeend",
+    `<form id="tg" autocomplete="off"><label>Токен бота<input type="password" autocomplete="new-password" placeholder="Пусто — использовать сохранённый"></label><label>Chat ID<input value="${esc(p.system.chat)}" inputmode="numeric" required></label>
+ <div class="buttons"><button data-api="save" class="accent">Сохранить</button><button data-api="verify">Проверить</button><button data-api="test">Отправить тест</button><button data-api="delete" formnovalidate>Удалить токен</button></div><output id="answer"></output></form>
+ ${check("telegram", "Уведомления и команды бота")}<p>Токен зашифрован Windows. Для отправки нужен работающий ПК с интернетом. При выключенном ПК необходим внешний сервис.</p>`,
+  );
+  bindSystem(c);
+  $("tg").onsubmit = async (e) => {
+    e.preventDefault();
+    const [token, chat] = e.target.querySelectorAll("input");
+    const action = e.submitter.dataset.api;
+    const out = $("answer");
+    out.textContent = "Проверка…";
+    try {
+      const result = await sdTelegram(
+        action,
+        token.value.trim(),
+        chat.value.trim(),
+      );
+      out.textContent = result;
+      if (result === "Токен защищён Windows" || result === "Токен удалён") {
+        token.value = "";
+        p.system.chat = chat.value.trim();
+        if (action === "delete") {
+          p.system.telegram = false;
+          c.querySelector("[data-pref]").checked = false;
+        }
+        save();
+        await startServices();
+      }
+    } catch {
+      out.textContent = "Ошибка подключения";
+    }
+  };
+}
+function dev(c) {
+  c.innerHTML = `<h2>Режим разработчика</h2><p>События стенда не отправляются в Telegram. Для проверки игровых функций выберите роль и запустите модуль по бинду в тестовом режиме.</p><div class="buttons">${["Запуск Roblox", "Вылет Roblox", "Потеря соединения", "Зависание", "Окно ошибки", "Награда доступна", "Закрытие окна"].map((x) => `<button>${x}</button>`).join("")}</div><pre id="devLog"></pre>`;
+  $("devLog").textContent = devStatus;
+  for (const b of c.querySelectorAll("button"))
+    b.onclick = () => {
+      const text = b.textContent;
+      if (
+        text === "Закрытие окна" ||
+        text === "Вылет Roblox" ||
+        text === "Потеря соединения"
+      )
+        for (const m of Object.values(app.mods))
+          if (active(m) && !app.observe) m.close();
+      devStatus = (
+        new Date().toLocaleTimeString() +
+        " · " +
+        text +
+        "\n" +
+        devStatus
+      ).slice(0, 2000);
+      $("devLog").textContent = devStatus;
+      hud(
+        text === "Награда доступна" ? "reward" : "monitor",
+        "Стенд · " + text,
+        text === "Запуск Roblox" || text === "Награда доступна"
+          ? "Completed"
+          : "Error",
+      );
+    };
+}
+function serviceFields(id) {
+  if (id === "storage")
+    return `<label>Предмет<input id="item" maxlength="40" value="${esc(p.storage.item)}"></label><label>Направление<select id="direction"><option>В хранилище</option><option ${p.storage.out ? "selected" : ""}>Из хранилища</option></select></label>`;
+  if (id === "garage") return '<div id="fleet"></div>';
+  return "";
+}
+function fleet() {
+  const g = p.garage,
+    el = $("fleet");
+  if (!el) return;
+  el.innerHTML = `<form><input placeholder="Название автомобиля" maxlength="40" required><button>Добавить</button></form>${g.cars.map((v, i) => `<div class="record"><button data-index="${i}" class="${v.name === g.car ? "chosen" : ""}">${esc(v.name)} · ${v.name === g.car ? "По умолчанию" : "Выбрать"}</button><button data-star="${i}">${v.star ? "В избранном" : "В избранное"}</button><button data-del="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}`;
+  el.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    const name = e.target.querySelector("input").value.trim();
+    if (!name || g.cars.length >= 24 || g.cars.some((v) => v.name === name))
+      return;
+    g.cars.push({ name });
+    if (!g.car) g.car = name;
+    save();
+    fleet();
+  };
+  for (const b of el.querySelectorAll("[data-index],[data-star],[data-del]"))
+    b.onclick = () => {
+      const a = b.dataset;
+      if (a.index != null) g.car = g.cars[a.index].name;
+      if (a.star != null) {
+        const v = g.cars[a.star];
+        v.star = !v.star;
+        g.cars.sort((a, b) => Number(!!b.star) - Number(!!a.star));
+      }
+      if (a.del != null) {
+        g.cars.splice(+a.del, 1);
+        if (!g.cars.some((v) => v.name === g.car))
+          g.car = g.cars[0]?.name || "";
+      }
+      save();
+      fleet();
+    };
+}

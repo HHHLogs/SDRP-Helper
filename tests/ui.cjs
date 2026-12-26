@@ -33,9 +33,14 @@ async function run() {
         return res.end(readFileSync(file));
       }
       if (
-        ["app.js", "engine.js", "style.css", "roles.webp", "icon.svg"].includes(
-          name,
-        )
+        [
+          "app.js",
+          "hub.js",
+          "engine.js",
+          "style.css",
+          "roles.webp",
+          "icon.svg",
+        ].includes(name)
       ) {
         res.setHeader(
           "Content-Type",
@@ -60,7 +65,27 @@ async function run() {
         ([id, v]) => app.role === catalog[id].role && app.mods[id].state === v,
         [id, value],
       );
+    await page.waitForSelector("#profileForm");
+    await page.screenshot({ path: "dist/profile.png" });
+    await page.fill("[name=nick]", "TestPlayer");
+    await page.fill("[name=kills]", "30");
+    await page.fill("[name=deaths]", "12");
+    assert.equal(await page.textContent("#ratio"), "2.50");
+    await click("#profileForm button");
     await page.waitForSelector("#civil");
+    await click("#hubOpen");
+    await click("[data-tab=homes]");
+    await page.fill("#newHome input", "Test house");
+    await click("#newHome button");
+    await page.selectOption("[data-house]", { index: 1 });
+    await click("[data-tab=season]");
+    await page.fill("[name=start]", "2025-01-01T12:00");
+    await click("#newSeason button");
+    await click("[data-day='0']");
+    await click("#hub .x");
+    await click("#pull");
+    await page.waitForSelector("#island.expanded");
+    await click("#pull");
     await page.screenshot({ path: "dist/roles.png" });
     await click("#civil");
     await click("#free .summary");
@@ -91,6 +116,9 @@ async function run() {
     await click("#civil");
     await status("free", "Standby");
     assert.equal(await page.textContent("#free .bind"), "Ctrl+B");
+    await click("#border .summary");
+    await page.fill("#border [name=delay]", "650");
+    await click("#border .summary");
     await click("#border .head input");
     await press("F7");
     await click("[data-do=plus]");
@@ -99,7 +127,7 @@ async function run() {
     await page.waitForFunction(
       () => app.mods.border.note === "Approved",
       null,
-      { timeout: 8000 },
+      { timeout: 14000 },
     );
     await click("#border .x");
     await click("#cargo .head input");
@@ -168,7 +196,10 @@ async function run() {
           ? { Error: "Фокус Roblox потерян" }
           : { Window: 7, State: "Активная клавиша" };
       window.sdLoad = async () =>
-        JSON.stringify({ free: { delay: 65, enabled: true } });
+        JSON.stringify({
+          player: { nick: "TestPlayer" },
+          free: { delay: 65, enabled: true },
+        });
       window.sdSave = async (s) => {
         window.saved = JSON.parse(s);
       };

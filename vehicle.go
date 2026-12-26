@@ -12,6 +12,8 @@ var capacities = [...]int{7, 1, 1, 3, 1, 1}
 
 // Recheck the starting panel, then route only to unconfirmed dots.
 type vehicleRun struct {
+	verify, auditing, auditFull, resume bool
+	checked                             compartments
 	loading
 	current, pending int
 	full             compartments
@@ -68,6 +70,11 @@ func (r *vehicleRun) frame(l layout, state string, now time.Time) decision {
 	}
 	if r.current == 0 {
 		r.open(n, now)
+		if r.resume {
+			if next := r.full.next(6); next != 0 && next != n {
+				return r.route(l, next, now)
+			}
+		}
 	}
 	if n != r.current {
 		return fail("Отсек сменился")
@@ -113,6 +120,9 @@ func (r *vehicleRun) frame(l layout, state string, now time.Time) decision {
 			r.grid = g
 			v = l.readPanel(g, r.size)
 		}
+	}
+	if r.auditing {
+		return r.inspectPanel(l, v, now)
 	}
 	d := r.advance(l, v, now)
 	if r.stage == "choose" && r.still == 3 {
@@ -163,6 +173,11 @@ func (r *vehicleRun) advance(l layout, v trunkView, now time.Time) decision {
 		}
 	}
 	d := r.step(v, now)
+	if r.verify && (d.failed && d.status == "Коробки закончились") {
+		r.auditing = true
+		r.open(r.current, now)
+		return decision{status: "Коробки закончились · проверка"}
+	}
 	if !d.done {
 		r.confirmations = 0
 		d.status = fmt.Sprintf("Отсек %d · %s", r.current, d.status)
@@ -176,15 +191,15 @@ func (r *vehicleRun) advance(l layout, v trunkView, now time.Time) decision {
 		}
 	}
 	r.full[r.current-1] = true
-	r.pending = r.full.next(r.current)
-	if r.pending == 0 {
-		return decision{done: true, status: "Все отсеки заполнены"}
+	if next := r.full.next(r.current); next != 0 {
+		return r.route(l, next, now)
 	}
-	r.unchanged = 0
-	r.confirmations = 0
-	r.switchRetry = now.Add(2 * time.Second)
-	r.deadline = now.Add(6 * time.Second)
-	return r.switchDot(l)
+	if r.verify {
+		r.auditing = true
+		r.open(r.current, now)
+		return decision{status: "Итоговая проверка"}
+	}
+	return decision{done: true, status: "Все отсеки заполнены"}
 }
 
 func (r *vehicleRun) switchDot(l layout) decision {

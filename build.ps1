@@ -15,3 +15,5 @@ $env:GOARCH = 'amd64'
 $env:CGO_ENABLED = '0'
 Invoke-CheckedGo vet ./...
 Invoke-CheckedGo build -trimpath -buildvcs=false '-ldflags=-s -w -H=windowsgui' -o dist/SanDiegoHelper.exe .
+& makensis /V2 installer.nsi
+if ($LASTEXITCODE -ne 0) { throw "NSIS failed" }

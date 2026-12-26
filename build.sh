@@ -9,3 +9,4 @@ EXPORT_PAGE="$PWD/dist/Simulator.html" go test -count=1 -v .
 export GOOS=windows GOARCH=amd64 CGO_ENABLED=0
 go vet ./...
 go build -trimpath -buildvcs=false -ldflags="-s -w -H=windowsgui" -o dist/SanDiegoHelper.exe .
+makensis -V2 installer.nsi

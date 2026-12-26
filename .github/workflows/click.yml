@@ -2,7 +2,7 @@ name: Windows click check
 on:
   push:
     branches: [main]
-    paths: ['*.go', 'ui/**', '.github/workflows/click.yml']
+    paths: ['*.go', 'ui/**', 'docs/SanDiegoHelper-Setup.exe', '.github/workflows/click.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25.x'
-      - run: go test -v -count=1 -run 'TestNegotiation|TestVehicle|TestQueue|TestSmooth|TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' .
+      - run: go test -v -count=1 -run 'TestTelegram|TestWindowsServices|TestNegotiation|TestVehicle|TestQueue|TestSmooth|TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' .
         env:
           SD_CLICK_TEST: '1'
       - name: Verify WebView2 click bridge, tray and background operation
@@ -32,3 +32,21 @@ jobs:
           exit $code
         env:
           SD_DESKTOP_TEST: '1'
+      - name: Install, launch and uninstall the Windows package
+        if: hashFiles('docs/SanDiegoHelper-Setup.exe') != ''
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\SanDiegoHelper'
+          $p = Start-Process -FilePath '.\docs\SanDiegoHelper-Setup.exe' -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Installer failed' }
+          $exe = Join-Path $root 'SanDiegoHelper.exe'
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash '.\docs\SanDiegoHelper.exe').Hash) {throw 'Installed executable mismatch'}
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 5
+          $app.Refresh()
+          if ($app.HasExited -or !$app.MainWindowHandle -or !$app.Responding) { throw 'Helper window unavailable' }
+          $null = $app.CloseMainWindow()
+          if (!$app.WaitForExit(10000)) { throw 'Close failed' }
+          Start-Process (Join-Path $root 'Uninstall.exe') -ArgumentList '/S' -Wait
+          Start-Sleep 3
+          if (Test-Path $exe) { throw 'Uninstall failed' }

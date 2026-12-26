@@ -29,12 +29,13 @@ func page() string {
 		`<link rel="stylesheet" href="style.css">`, "<style>"+css+"</style>",
 		"icon.svg", data("icon.svg", "svg+xml"),
 		`<script src="engine.js"></script>`, "<script>"+read("engine.js")+"</script>",
+		`<script src="hub.js"></script>`, "<script>"+read("hub.js")+"</script>",
 		`<script src="app.js"></script>`, "<script>"+read("app.js")+"</script>",
 	).Replace(read("index.html"))
 }
 
 func writeSettings(path, data string) error {
-	if len(data) > 16384 || !json.Valid([]byte(data)) {
+	if len(data) > 262144 || !json.Valid([]byte(data)) {
 		return errors.New("invalid settings")
 	}
 	tmp := path + ".tmp"

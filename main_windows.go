@@ -70,7 +70,7 @@ func menu() {
 	case 1:
 		show()
 	case 2:
-		view.Eval("app.hotkey(p.panic)")
+		view.Eval("window.hot(p.panic)")
 	case 3:
 		view.Destroy()
 	}
@@ -127,7 +127,7 @@ func keys(list []string) string {
 	}
 	bad := ""
 	for j, k := range list {
-		if j > 8 {
+		if j > 24 {
 			return "limit"
 		}
 		mod, code := keyCode(k)
@@ -205,6 +205,10 @@ func run(setup func()) {
 		tray.Window = 0
 		alert("Трей недоступен. Используется обычное сворачивание.")
 	}
+	svc := &services{dir: dir}
+	svc.bind()
+	defer svc.shutdown()
+	view.Bind("sdShow", show)
 	view.Bind("sdLoad", func() string {
 		b, e := os.ReadFile(path)
 		if os.IsNotExist(e) {
@@ -216,6 +220,7 @@ func run(setup func()) {
 	view.Bind("sdTimer", timer)
 	view.Bind("sdKeys", keys)
 	view.Bind("sdHud", display)
+	view.Bind("sdProperty", func(data string) { propertyHUD.paint(data, 0, 92, 24) })
 	view.Bind("sdObserve", observe)
 	view.Bind("sdAct", act)
 	view.Bind("sdProbe", func() string { return probeClick(hwnd) })
@@ -234,5 +239,13 @@ func run(setup func()) {
 		setup()
 	}
 	view.SetHtml(page())
+	if tray.Window != 0 && len(os.Args) > 1 && os.Args[1] == "--tray" {
+		call("ShowWindow", hwnd, 0)
+	}
 	view.Run()
+	for _, t := range timers {
+		t.Stop()
+	}
+	notices.clear()
+	propertyHUD.clear()
 }
