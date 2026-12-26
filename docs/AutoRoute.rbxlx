@@ -1,0 +1,395 @@
+<roblox version="4" xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><External>null</External><External>nil</External><Item class="Workspace" referent="RBX0"><Properties><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="HttpService" referent="RBX1"><Properties><bool name="HttpEnabled">true</bool></Properties></Item><Item class="ServerScriptService" referent="RBX2"><Item class="ModuleScript" referent="RBXRouteCore"><Properties><string name="Name">RouteCore</string><ProtectedString name="Source"><![CDATA[-- Shared by the Studio server and the headless Luau tests.
+local Route = {}
+
+function Route.move(world, goal)
+    for attempt = 1, 4 do
+        world.check()
+        if world.near(goal) then return end
+        if attempt > 1 then world.detour() end
+        local path = world.path(goal)
+        if path then
+            for i, point in ipairs(path) do
+                world.check()
+                if not world.walk(point, i) then break end
+            end
+            world.clear()
+            if world.near(goal) then return end
+        end
+        world.pause(0.25)
+    end
+    error("Путь перекрыт", 0)
+end
+
+function Route.run(world, command)
+    local points = command.Points or {}
+    local home = world.home(command.Car)
+    local npc = world.npc(command.NPC)
+    local function stage(title, fraction, cycles)
+        world.check()
+        world.report(title, math.floor(100*(cycles+fraction)/command.Loops), cycles)
+    end
+    stage("К автомобилю", 0, 0)
+    Route.move(world, home)
+    for cycle = 1, command.Loops do
+        local done = cycle - 1
+        for i, point in ipairs(points) do
+            stage("Маршрут к NPC", 0.4*(i-1)/(#points+1), done)
+            Route.move(world, world.point(point))
+        end
+        stage("К NPC", 0.4, done)
+        Route.move(world, npc)
+        stage("Получение посылки", 0.45, done)
+        world.pause(command.Delay/1000)
+        world.check()
+        if not world.near(npc) or not world.take(command.NPC) or not world.carrying() then
+            error("NPC не передал посылку", 0)
+        end
+        for i = #points, 1, -1 do
+            stage("Обратный маршрут", 0.5+0.4*(#points-i)/(#points+1), done)
+            Route.move(world, world.point(points[i]))
+        end
+        stage("К багажнику", 0.9, done)
+        Route.move(world, home)
+        stage("Разгрузка", 0.95, done)
+        world.pause(command.Delay/1000)
+        world.check()
+        local count = world.stored(command.Car)
+        if not world.near(home) or not world.carrying() or not world.store(command.Car)
+            or world.carrying() or world.stored(command.Car) ~= count+1 then
+            error("Хранилище не подтвердило приём", 0)
+        end
+        stage("Посылка доставлена", 0, cycle)
+    end
+end
+return Route
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBXRouteMap"><Properties><string name="Name">RouteMap</string><ProtectedString name="Source"><![CDATA[-- Closed single-player logistics yard. All geometry and props are local primitives.
+local map = Instance.new("Folder")
+map.Name = "RouteLab"
+map.Parent = workspace
+local C = Color3.fromRGB
+local V = Vector3.new
+local white, red, charcoal, gold = C(242,243,251), C(235,42,59), C(32,37,51), C(255,181,41)
+local function group(name)
+    local model = Instance.new("Model")
+    model.Name, model.Parent = name, map
+    return model
+end
+local function box(parent, name, pos, size, color, solid, material)
+    local p = Instance.new("Part")
+    p.Anchored, p.CanCollide = true, solid == true
+    p.Name, p.Position, p.Size, p.Color = name, pos, size, color
+    p.Material = material or Enum.Material.SmoothPlastic
+    p.TopSurface = Enum.SurfaceType.Smooth
+    p.BottomSurface = Enum.SurfaceType.Smooth
+    p.Parent = parent
+    return p
+end
+local function sign(part, text, color, height)
+    local gui = Instance.new("BillboardGui")
+    gui.Size, gui.StudsOffset, gui.AlwaysOnTop = UDim2.fromOffset(174,34),V(0,height,0),true
+    gui.MaxDistance, gui.Parent = 160,part
+    local label=Instance.new("TextLabel")
+    label.BackgroundColor3, label.BackgroundTransparency = C(14,15,20),0.1
+    label.TextColor3, label.TextSize, label.Font = color,16,Enum.Font.GothamBold
+    label.Size, label.Text, label.Parent = UDim2.fromScale(1,1),text,gui
+    Instance.new("UICorner",label)
+    return label
+end
+box(map,"Asphalt",V(0,-1,0),V(160,2,100),C(70,76,86),true,Enum.Material.Asphalt)
+for _,dir in {-1,1} do
+    box(map,"Rail",V(0,1.5,49*dir),V(160,3,2),charcoal,true)
+    box(map,"Rail",V(79*dir,1.5,0),V(2,3,100),charcoal,true)
+    box(map,"Curb",V(0,3.1,49*dir),V(160,0.2,2),red)
+    for x=-68,68,8 do
+        box(map,"Lane",V(x,0.02,dir*38),V(4,0.04,0.35),white)
+    end
+end
+for i,data in {{-24,-19,8,32},{0,16,9,37},{26,-13,9,32}} do
+    local x,z,w,d=table.unpack(data)
+    local m=group("Container "..i)
+    box(m,"Block",V(x,4,z),V(w,8,d),i==2 and red or C(44,83,119),true,Enum.Material.Metal)
+    for j=-d/2+1,d/2-1,2 do
+        box(m,"Rib",V(x,4,z+j),V(w+0.27,7.9,0.3),charcoal)
+    end
+    for _,side in {-1,1} do
+        box(m,"Reflector",V(x,1,z+side*d/2),V(w,0.38,0.18),gold)
+    end
+end
+local cars,npcs={},{}
+for i,z in {-21,21} do
+    local car=group("Car"..i)
+    local body=box(car,"Body",V(-61,2.2,z),V(12,2.3,6.8),i==1 and red or C(63,155,236),true)
+    box(car,"Cab",V(-62,4,z),V(5,2.2,6),charcoal,true,Enum.Material.Glass)
+    box(car,"Roof",V(-62,5.2,z),V(5.5,0.35,6.4),body.Color)
+    for _,side in {-1,1} do
+        box(car,"Tail",V(-54.9,2.6,z+side*2.3),V(0.25,0.7,1.6),red,false,Enum.Material.Neon)
+        for _,axle in {-65,-57} do
+            local wheel=box(car,"Wheel",V(axle,1.5,z+side*3.2),V(1.1,3,3),C(16,16,20),true)
+            wheel.Shape=Enum.PartType.Cylinder
+            wheel.Orientation=V(0,90,0)
+        end
+    end
+    local locker=Instance.new("Folder")
+    locker.Name,locker.Parent="Storage",car
+    local pad=box(car,"Drop",V(-51,0.04,z),V(6,0.08,6),body.Color)
+    cars[i]={pad=pad,locker=locker,label=sign(body,"Авто "..i.."  ·  0",white,6)}
+    local npc=group("Courier"..i)
+    local torso=box(npc,"Torso",V(58,3,z),V(2.2,2.4,1.2),gold,true)
+    local head=box(npc,"Head",V(58,5,z),V(1.5,1.5,1.5),C(185,136,94))
+    head.Shape=Enum.PartType.Ball
+    box(npc,"Cap",V(58,5.7,z),V(2.1,0.45,1.7),charcoal)
+    for _,side in {-1,1} do
+        box(npc,"Eye",V(57.32,5.05,z+0.3*side),V(0.12,0.18,0.14),charcoal)
+        box(npc,"Leg",V(58,1,z+side*0.56),V(1,2,0.95),charcoal)
+        box(npc,"Arm",V(58,3,z+side*1.48),V(1,2.2,0.72),gold)
+    end
+    local pickup=box(npc,"Pickup",V(54,0.04,z),V(5,0.08,5),gold)
+    sign(torso,"Курьер "..i,gold,5)
+    npcs[i]={pad=pickup,body=torso}
+    for k=1,3 do
+        box(npc,"Parcel",V(61,1,z+k*2.3),V(2,2,2),C(168,112,63),true,Enum.Material.Wood)
+    end
+end
+local spawn=Instance.new("SpawnLocation")
+spawn.Size,spawn.Position,spawn.Duration=V(6,1,6),V(-51,0.5,0),0
+spawn.Neutral,spawn.Transparency,spawn.Parent=true,0.5,map
+return {cars=cars,npcs=npcs,spawn=spawn}
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBXRouteServer"><Properties><string name="Name">RouteServer</string><ProtectedString name="Source"><![CDATA[local Run=game:GetService("RunService")
+if not Run:IsStudio() then return end
+local Players=game:GetService("Players")
+local Http=game:GetService("HttpService")
+local Paths=game:GetService("PathfindingService")
+local Core=require(script.Parent.RouteCore)
+local Map=require(script.Parent.RouteMap)
+local key=""
+local event=Instance.new("RemoteEvent")
+event:SetAttribute("Standalone",key=="")
+event.Name,event.Parent="RouteHeartbeat",game.ReplicatedStorage
+local session=Http:GenerateGUID(false)
+local actor,lastUI,lastContact=nil,-100,-100
+local current=nil
+local report={Session=session,ID=0,Stage="Ожидание",Cycles=0,Percent=0}
+local function stage(text)
+    report.Stage=text
+    if actor then actor:SetAttribute("RouteStage","SD  /  "..text.."  ·  "..report.Percent.."%") end
+end
+local function release(job)
+    if job.connection then job.connection:Disconnect();job.connection=nil end
+    if job.human.Parent then job.human:MoveTo(job.root.Position) end
+    if job.root.Parent then pcall(function() job.root:SetNetworkOwnershipAuto() end) end
+    job.player:SetAttribute("AutoMoving",false)
+    if job.parcel and job.parcel.Parent==job.character then job.parcel:Destroy() end
+end
+local function finish(job,err)
+    if current~=job then return end
+    current=nil
+    release(job)
+    report.Done=err==nil
+    report.Error=err
+    stage(err or "Маршрут завершён")
+end
+local function ready()
+    return actor and actor.Parent and #Players:GetPlayers()==1 and os.clock()-lastUI<1.6 and actor.Character and
+        actor.Character:FindFirstChild("HumanoidRootPart") and actor.Character:FindFirstChildOfClass("Humanoid")~=nil
+end
+event.OnServerEvent:Connect(function(player,ok)
+    if actor and actor.Parent and actor~=player then return end
+    actor=player
+    lastUI=ok==true and os.clock() or -100
+    if not ok and current then finish(current,"Интерфейс или фокус потерян") end
+end)
+local function guard(job)
+    if current~=job then return "Остановлено" end
+    if not ready() or actor.Character~=job.character or job.human.Health<=0 or not job.root.Parent then return "Игрок недоступен" end
+    if os.clock()-lastContact>2.5 then return "Нет связи с Helper" end
+    if os.clock()>job.deadline then return "Время истекло" end
+end
+-- Check the lease independently of yielding HTTP and path calculations.
+task.spawn(function()
+    while task.wait(0.1) do
+        if current then
+            local err=guard(current)
+            if err then finish(current,err) end
+        end
+    end
+end)
+local function run(job,c)
+    local root,human=job.root,job.human
+    local w={}
+    function w.check()
+        local err=guard(job)
+        if err then error(err,0) end
+    end
+    function w.near(goal)
+        local d=root.Position-goal
+        return Vector2.new(d.X,d.Z).Magnitude<2.8 and math.abs(d.Y)<5
+    end
+    function w.home(i) return Map.cars[i].pad.Position end
+    function w.npc(i) return Map.npcs[i].pad.Position end
+    function w.point(pt) return Vector3.new(pt.X,0.1,pt.Z) end
+    function w.pause(seconds)
+        local untilTime=os.clock()+seconds
+        repeat w.check();task.wait(0.05) until os.clock()>=untilTime
+    end
+    function w.report(text,pct,cycles)
+        report.Percent,report.Cycles=pct,cycles
+        stage(text)
+    end
+    function w.detour() stage("Перестраиваю путь") end
+    function w.clear()
+        if job.connection then job.connection:Disconnect();job.connection=nil end
+    end
+    function w.path(goal)
+        local path=Paths:CreatePath({AgentRadius=2,AgentHeight=5,AgentCanJump=true,WaypointSpacing=5})
+        local ok=pcall(function() path:ComputeAsync(root.Position,goal) end)
+        w.check()
+        if not ok or path.Status~=Enum.PathStatus.Success then return nil end
+        job.blocked=math.huge
+        job.connection=path.Blocked:Connect(function(i)
+            if i>=(job.index or 1) then job.blocked=math.min(job.blocked,i) end
+        end)
+        job.index=1
+        return path:GetWaypoints()
+    end
+    function w.walk(point,i)
+        job.index=i
+        if point.Action==Enum.PathWaypointAction.Jump then human.Jump=true end
+        if w.near(point.Position) then return true end
+        human:MoveTo(point.Position)
+        local timeout=os.clock()+3.5
+        while not w.near(point.Position) do
+            w.check()
+            if i>=job.blocked or os.clock()>timeout then
+                human:MoveTo(root.Position)
+                return false
+            end
+            task.wait(0.05)
+        end
+        return true
+    end
+    function w.carrying() return job.parcel~=nil and job.parcel.Parent==job.character end
+    function w.take(i)
+        local npc=Map.npcs[i]
+        if not npc.body:IsDescendantOf(workspace) or not w.near(w.npc(i)) or w.carrying() then return false end
+        local parcel=Instance.new("Part")
+        parcel.Name,parcel.Size,parcel.Color="Parcel",Vector3.new(1.6,1.4,1.6),Color3.fromRGB(249,158,43)
+        parcel.CanCollide,parcel.Massless=false,true
+        parcel.CFrame=root.CFrame*CFrame.new(0,0,-1.8)
+        local weld=Instance.new("WeldConstraint")
+        weld.Part0,weld.Part1,weld.Parent=root,parcel,parcel
+        parcel.Parent=job.character
+        job.parcel=parcel
+        return w.carrying()
+    end
+    function w.stored(i) return #Map.cars[i].locker:GetChildren() end
+    function w.store(i)
+        local car=Map.cars[i]
+        if not w.near(w.home(i)) or not w.carrying() or not car.locker:IsDescendantOf(workspace) then return false end
+        local parcel=job.parcel
+        parcel.WeldConstraint:Destroy()
+        parcel.Anchored=true
+        local index=w.stored(i)
+        parcel.CFrame=car.pad.CFrame*CFrame.new(-6.2,4+math.floor(index/3)*1.45,(index%3-1)*1.7)
+        parcel.Parent=car.locker
+        job.parcel=nil
+        car.label.Text="Авто "..i.."  ·  "..w.stored(i)
+        return parcel.Parent==car.locker
+    end
+    root:SetNetworkOwner(nil)
+    Core.run(w,c)
+end
+local function respond(c)
+    if c.Mode=="idle" then
+        if current then finish(current,"Остановлено") end
+        report.ID=0
+        return
+    end
+    if report.ID==c.ID or not ready() then return end
+    if current then finish(current,"Смена маршрута") end
+    local character=actor.Character
+    local job={player=actor,character=character,human=character:FindFirstChildOfClass("Humanoid"),
+        root=character.HumanoidRootPart,deadline=os.clock()+c.Limit}
+    current=job
+    report={Session=session,ID=c.ID,Cycles=0,Percent=0}
+    if c.Mode=="record" then stage("Запись маршрута");return end
+    actor:SetAttribute("AutoMoving",true)
+    task.spawn(function()
+        local ok,err=pcall(run,job,c)
+        if ok then finish(job,nil) else
+            warn(err)
+            finish(job,if #tostring(err)<120 then tostring(err) else "Ошибка навигации")
+        end
+    end)
+end
+if key=="" then
+    -- Public sample place has no private connection to the Windows app.
+    local n=0
+    event.OnServerEvent:Connect(function(player,ok,command)
+        if player~=actor or not ok or command~="toggle" then return end
+        if current then finish(current,"Остановлено");return end
+        if not ready() then return end
+        n+=1
+        lastContact=os.clock()
+        respond({Mode="play",ID=n,Car=1,NPC=1,Delay=400,Limit=180,Loops=1})
+    end)
+    while task.wait(0.35) do
+        lastContact=os.clock()
+        if actor and report.ID==0 then stage("K · Запуск или остановка") end
+    end
+end
+while task.wait(0.35) do
+    if actor then
+        report.Ready=not not ready()
+        if report.Ready then
+            local pos=actor.Character.HumanoidRootPart.Position
+            report.Position={X=pos.X,Z=pos.Z}
+        end
+        local ok,c=pcall(function()
+            local r=Http:RequestAsync({Url="http://127.0.0.1:38971/route",Method="POST",
+                Headers={["Content-Type"]="application/json",["X-SDRP"]=key},Body=Http:JSONEncode(report)})
+            if not r.Success then error("HTTP "..r.StatusCode) end
+            return Http:JSONDecode(r.Body)
+        end)
+        if ok then
+            lastContact=os.clock()
+            if current==nil and c.Mode=="idle" and report.ID==0 and not report.Done and not report.Error then stage("Карта подключена") end
+            respond(c)
+        elseif current then finish(current,"Потеря связи")
+        else stage("Проверьте Helper и HTTP Requests") end
+    end
+end
+]]></ProtectedString></Properties></Item></Item><Item class="StarterPlayer" referent="RBX3"><Item class="StarterPlayerScripts" referent="RBX4"><Item class="LocalScript" referent="RBXRouteClient"><Properties><string name="Name">RouteClient</string><ProtectedString name="Source"><![CDATA[if not game:GetService("RunService"):IsStudio() then return end
+local player=game.Players.LocalPlayer
+local event=game.ReplicatedStorage:WaitForChild("RouteHeartbeat")
+local input=game:GetService("UserInputService")
+local gui=Instance.new("ScreenGui")
+gui.Name,gui.ResetOnSpawn,gui.Parent="RouteLabHUD",false,player:WaitForChild("PlayerGui")
+local label=Instance.new("TextLabel")
+label.Size,label.Position,label.AnchorPoint=UDim2.fromOffset(350,42),UDim2.fromScale(0.5,0.03),Vector2.new(0.5,0)
+label.Font,label.TextSize,label.TextColor3=Enum.Font.GothamBold,15,Color3.new(1,1,1)
+label.BackgroundColor3,label.BackgroundTransparency=Color3.fromRGB(17,17,22),0.08
+label.Text,label.Parent="SD   /   AUTO ROUTE",gui
+Instance.new("UICorner",label)
+local stroke=Instance.new("UIStroke",label)
+stroke.Color,stroke.ApplyStrokeMode=Color3.fromRGB(240,50,70),Enum.ApplyStrokeMode.Border
+local focus=true
+input.WindowFocusReleased:Connect(function() focus=false;event:FireServer(false) end)
+input.WindowFocused:Connect(function() focus=true end)
+local controls=require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
+if event:GetAttribute("Standalone") then
+    input.InputBegan:Connect(function(key,processed)
+        if focus and not processed and key.KeyCode==Enum.KeyCode.K then event:FireServer(true,"toggle") end
+    end)
+end
+local locked=false
+while task.wait(0.32) do
+    local valid=focus and gui.Parent==player.PlayerGui and gui.Enabled and label.Parent==gui and label.Visible
+    local moving=valid and player:GetAttribute("AutoMoving")==true
+    if moving~=locked then
+        if moving then controls:Disable() else controls:Enable() end
+        locked=moving
+    end
+    label.Text=player:GetAttribute("RouteStage") or "SD   /   AUTO ROUTE"
+    event:FireServer(valid)
+end
+]]></ProtectedString></Properties></Item></Item></Item></roblox>

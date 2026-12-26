@@ -223,6 +223,7 @@ func run(setup func()) {
 	view.Bind("sdHud", display)
 	view.Bind("sdProperty", func(data string) { propertyHUD.paint(data, 0, 92, 24) })
 	bindLive(dir)
+	defer bindRoute(dir)()
 	view.Bind("sdObserve", observe)
 	view.Bind("sdAct", act)
 	view.Bind("sdProbe", func() string { return probeClick(hwnd) })

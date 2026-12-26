@@ -1,4 +1,6 @@
 const paths = {
+  route:
+    "M5 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9",
   fuel: "M3 21h13M5 21V3h10v18M5 10h10M15 13h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V8l-4-4",
   garage: "M2 21V8l10-6 10 6v13M6 21V10h12v11M6 14h12M6 18h12",
   storage: "M2 4h20v5H2zM4 9v12h16V9M9 13h6",
@@ -93,7 +95,9 @@ function hud(id, note, state) {
   ctx.font = 'bold 16px "Segoe UI", sans-serif';
   ctx.fillText(
     catalog[id]?.name ||
-      { monitor: "Roblox Monitor", reward: "Награды" }[id] ||
+      { monitor: "Roblox Monitor", reward: "Награды", route: "Auto Route" }[
+        id
+      ] ||
       "San Diego Helper",
     54,
     33,
@@ -164,6 +168,9 @@ function save() {
 function bindings() {
   return [
     p.panic,
+    ...(window.sdRoute && p.route.enabled && app.role === "civil"
+      ? [p.route.bind]
+      : []),
     ...(learning ? [learning.key] : []),
     ...(window.sdLive && p.player && p.reward.enabled ? [p.reward.bind] : []),
     ...Object.keys(utilities)
@@ -198,6 +205,18 @@ function cancelCapture() {
   capture = null;
 }
 window.hot = (key) => {
+  if (key === p.panic && window.sdRoute && p.route.enabled) {
+    cancelCapture();
+    routeAction("cancel");
+  }
+  if (
+    !capture &&
+    window.sdRoute &&
+    app.role === "civil" &&
+    p.route.enabled &&
+    key === p.route.bind
+  )
+    return routeAction("toggle");
   if (capture) {
     if (key === p.panic && Object.values(app.mods).some(active)) {
       cancelCapture();
@@ -239,7 +258,14 @@ async function assign(k) {
     return warn(
       "Доступны A–Z, 0–9, F1–F11, Home, End, Insert и Pause с Ctrl, Alt, Shift",
     );
-  if ([p.panic, p.reward.bind, ...allKeys.map((i) => p[i].bind)].includes(k))
+  if (
+    [
+      p.panic,
+      p.reward.bind,
+      p.route.bind,
+      ...allKeys.map((i) => p[i].bind),
+    ].includes(k)
+  )
     return warn("Сочетание уже назначено");
   const o = id === "panic" ? p : p[id],
     field = id === "panic" ? "panic" : "bind";
@@ -436,6 +462,7 @@ function updateMode() {
     "<i></i>" + (enabled ? "Ввод Roblox" : "Наблюдение");
 }
 function select(role, live = false) {
+  unmountRoute();
   if (!role) {
     app.observe = null;
     document.querySelector(".test").innerHTML = "<i></i>Тестовый режим";
@@ -455,6 +482,7 @@ function select(role, live = false) {
     `<div class="line"><h2>${roles[role]}</h2><button id="back">${svg("back")}Сменить роль</button></div>
  <p>Включите функцию и нажмите её горячую клавишу. Повторное нажатие остановит сценарий.</p>` +
     list.map(card).join("");
+  if (role === "civil" && window.sdRoute) mountRoute();
   if (typeof window.sdObserve === "function") {
     const btn = document.createElement("button");
     btn.id = "mode";
@@ -723,6 +751,7 @@ async function init() {
     warn("Не удалось прочитать настройки");
   }
   p = settings(raw);
+  p.route = routeOptions(raw?.route);
   app = new Engine(p, clock, render, hud);
   app.live = window.sdLive;
   app.act = window.sdAct;

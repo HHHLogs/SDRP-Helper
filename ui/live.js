@@ -7,7 +7,12 @@ function sampleButton(id, title) {
 }
 function startLearn(id) {
   if (!window.sdLearn) return;
-  const used = [p.panic, ...allKeys.map((i) => p[i].bind), p.reward.bind];
+  const used = [
+    p.panic,
+    ...allKeys.map((i) => p[i].bind),
+    p.reward.bind,
+    p.route.bind,
+  ];
   const key = ["F5", "F11", "Ctrl+F5", "Alt+F5"].find((x) => !used.includes(x));
   if (!key) return warn("Освободите F5");
   learning = { id, key };

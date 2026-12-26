@@ -2,7 +2,7 @@ name: Windows click check
 on:
   push:
     branches: [main]
-    paths: ['*.go', 'ui/**', 'docs/SanDiegoHelper-Setup.exe', '.github/workflows/click.yml']
+    paths: ['*.go', 'studio/**', 'ui/**', 'docs/SanDiegoHelper-Setup.exe', '.github/workflows/click.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
       - name: Check Windows input and module transitions
         shell: pwsh
         run: |
-          go test -v -count=1 -run 'TestTelegram|TestWindowsServices|TestNegotiation|TestVehicle|TestQueue|TestSmooth|TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' . 2>&1 | Tee-Object -Variable report
+          go test -v -count=1 -run 'TestRoute|TestTelegram|TestWindowsServices|TestNegotiation|TestVehicle|TestQueue|TestSmooth|TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' . 2>&1 | Tee-Object -Variable report
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             $reason = ($report | Select-String 'FAIL:|_test.go:|panic:|fatal error:|error:|\.go:\d+:' | Select-Object -Last 8) -join ' '

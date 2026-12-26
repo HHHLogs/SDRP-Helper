@@ -31,6 +31,7 @@ func page() string {
 		`<script src="engine.js"></script>`, "<script>"+read("engine.js")+"</script>",
 		`<script src="hub.js"></script>`, "<script>"+read("hub.js")+"</script>",
 		`<script src="live.js"></script>`, "<script>"+read("live.js")+"</script>",
+		`<script src="route.js"></script>`, "<script>"+read("route.js")+"</script>",
 		`<script src="app.js"></script>`, "<script>"+read("app.js")+"</script>",
 	).Replace(read("index.html"))
 }

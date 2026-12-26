@@ -1197,3 +1197,36 @@ pre {
   border-color: #e4ab35;
   background: #153e32;
 }
+.routeBody {
+  margin: 0 20px;
+  padding: 18px 0;
+  border-top: 1px solid var(--border);
+}
+#routeSettings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  border: 0;
+  padding: 0;
+  margin: 18px 0;
+  gap: 14px;
+}
+#routeSettings input,
+#routeSettings select {
+  width: 100%;
+}
+#routeMeta {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#routeFile {
+  overflow-wrap: anywhere;
+}
+#route .bar {
+  background: #282a31;
+  margin-top: 14px;
+}
+#routeBar {
+  background: linear-gradient(90deg, #ef3149, #ff8267);
+  transition: width 0.25s;
+}
