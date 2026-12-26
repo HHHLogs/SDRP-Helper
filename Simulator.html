@@ -956,9 +956,256 @@ pre {
 #hub nav button {
   padding: 9px 7px;
 }
+#fleet {
+  width: 100%;
+  min-width: 0;
+}
+.showroom,
+.pump,
+.armory {
+  background: #080709dd;
+  border: 2px solid #969597;
+  box-shadow: 0 0 0 3px #090809;
+  border-radius: 15px;
+  padding: 15px;
+  color: white;
+}
+.showroom {
+  margin-top: 18px;
+}
+.showroom .line {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.showroom input {
+  width: 145px;
+}
+.showroom select,
+.pump button {
+  background: linear-gradient(#5ef752, #0a960e);
+  color: white;
+  font-weight: 700;
+  text-shadow: 0 1px 3px black;
+  border: 1px solid #c4ffc0;
+  padding: 6px;
+  border-radius: 7px;
+}
+.showroom option {
+  color: #111;
+}
+.models {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  max-height: 412px;
+  overflow: auto;
+  margin-top: 14px;
+}
+.model {
+  position: relative;
+}
+.model button {
+  border-radius: 7px;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.model [data-index] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  background: linear-gradient(#120617, #500d41);
+  border: 1px solid #982080;
+}
+.gold [data-index] {
+  background: linear-gradient(#201505, #876012);
+  border-color: #d4a023;
+}
+.model [data-index][aria-pressed="true"] {
+  border-color: #55f19e;
+  box-shadow: inset 0 0 0 1px #55f19e;
+}
+.model sup,
+.model b {
+  display: block;
+  padding: 6px 29px 6px 7px;
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: black;
+}
+.model sup {
+  font-size: 10px;
+  background: none;
+  color: #ddd;
+}
+.model sup span,
+.bins span {
+  float: right;
+}
+.model svg {
+  display: block;
+  width: 100%;
+  height: 85px;
+  stroke: none;
+}
+.model [data-star],
+.model [data-del] {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  color: #777;
+  font-size: 21px;
+  width: 25px;
+  height: 26px;
+}
+.model [data-star][aria-pressed="true"] {
+  color: #ffce20;
+}
+.model [data-del] {
+  top: 0;
+  color: #eee;
+  font-size: 16px;
+}
+.pump {
+  width: 270px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.pump svg {
+  width: 28px;
+  height: 28px;
+}
+.pump > div {
+  border-radius: 10px;
+  background: linear-gradient(90deg, #33dd28 var(--pct), #eee var(--pct));
+  width: 186px;
+  text-align: center;
+  color: #090909;
+  font: bold 10px/14px Arial;
+}
+.pump button {
+  touch-action: none;
+  opacity: 1;
+  font-size: 13px;
+}
+.pump button:active {
+  filter: brightness(0.8);
+}
+.armory {
+  width: min(100%, 610px);
+  display: grid;
+  grid-template-columns: 58% 1fr;
+  gap: 16px;
+  font-size: 13px;
+}
+.armory > b {
+  grid-column: 1/-1;
+  font-size: 18px;
+}
+.bins {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 370px;
+}
+.bins section > div {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.bins i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: #9297a5aa;
+  border-radius: 7px;
+}
+.armory aside {
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  background: #191919;
+  border: 1px solid #aaa;
+  border-radius: 7px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.armory aside p {
+  border: 1px solid #aaa;
+  padding: 7px;
+  border-radius: 6px;
+  margin: 6px 0;
+}
+.armory progress {
+  width: 100%;
+  accent-color: #4de187;
+}
+.showroom select {
+  width: auto;
+}
+.passes {
+  overflow: auto;
+  padding: 10px;
+  background: linear-gradient(155deg, #082f24, #09201b);
+  border-radius: 14px;
+  border-top: 6px solid #a81b39;
+}
+.passRow {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+  width: max-content;
+}
+.passRow > b,
+.passRow button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 108px;
+  background: linear-gradient(140deg, #4e4069, #30253f);
+  border: 2px solid #ce4950;
+  border-radius: 7px;
+}
+.passRow > b {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: center;
+  background: #513552;
+}
+.passRow + .passRow > b,
+.passRow + .passRow button {
+  background: linear-gradient(125deg, #af2238, #5a1218);
+  color: #ffeeb2;
+}
+.passRow button:enabled {
+  border-color: #ffd469;
+  box-shadow: inset 0 0 20px #ffc52b40;
+}
+.passRow button:enabled:before {
+  content: "";
+  background: #ff3838;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.passRow button.claimed {
+  opacity: 1;
+  color: #ffdd7a;
+  border-color: #e4ab35;
+  background: #153e32;
+}
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.11</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.12</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="onboard" hidden></section><section id="choose" hidden>
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -1053,14 +1300,14 @@ const limits = {
   stock: [0, 100, 8],
   full: [0, 14, 0],
   panels: [1, 6, 6],
-  level: [0, 100, 30],
-  liters: [1, 100, 40],
+  level: [0, 150, 37.231],
+  liters: [1, 150, 40],
   price: [1, 1000, 4],
   spend: [0, 100000, 200],
-  quantity: [1, 999, 5],
-  capacity: [1, 999, 20],
-  used: [0, 999, 5],
-  supply: [0, 999, 12],
+  quantity: [1, 12, 5],
+  capacity: [6, 24, 6],
+  used: [0, 24, 0],
+  supply: [0, 12, 5],
   position: [5, 95, 50],
   seconds: [1, 60, 12],
   duration: [1, 10, 3],
@@ -1088,7 +1335,12 @@ function settings(raw = {}) {
       names.map((n) => {
         const [min, max, def] = limits[n],
           v = obj?.[n];
-        return [n, Number.isInteger(v) ? Math.max(min, Math.min(max, v)) : def];
+        return [
+          n,
+          (n === "level" ? Number.isFinite(v) : Number.isInteger(v))
+            ? Math.max(min, Math.min(max, v))
+            : def,
+        ];
       }),
     );
   }
@@ -1110,10 +1362,12 @@ function settings(raw = {}) {
     : [];
   p.event = raw?.event || null;
   p.system = { ...raw?.system };
+  p.fuel.manual = raw?.fuel?.manual === true;
   p.garage.cars = Array.isArray(raw?.garage?.cars)
     ? raw.garage.cars.slice(0, 24)
     : [];
   p.garage.car = raw?.garage?.car || "";
+  p.storage.capacity = raw?.storage?.capacity === 24 ? 24 : 6;
   p.storage.item = raw?.storage?.item || "Инструменты";
   p.storage.out = !!raw?.storage?.out;
   for (const [id, bind] of Object.entries(utilities))
@@ -1290,8 +1544,7 @@ class Session {
     this.cancel();
     this.open = false;
     this.data = null;
-    if (catalog[this.id].scene === "service")
-      return this.finish("Stopped", "Доступно в режиме разработчика");
+
     if (this.id === "hold")
       return this.finish("Error", "Нет образца удержания");
     if (this.id === "border" && this.action === "auto") return this.negotiate();
@@ -1299,7 +1552,8 @@ class Session {
     let windowID = 0,
       seen = "";
     const token = this.token;
-    const action = this.action,
+    const vehicle = catalog[this.id].scene === "service";
+    const action = vehicle ? "" : this.action,
       bind = this.cfg.bind;
     const start = this.app.clock.now();
     this.update("Waiting", "Поиск меню", true);
@@ -1322,8 +1576,13 @@ class Session {
       windowID = result.Window;
       if (seen && !result.State) return this.finish("Stopped", "Меню исчезло");
       if (result.State !== seen) {
+        const first = !seen;
         seen = result.State;
-        this.update("Running", action ? seen : "Просмотр · без ввода", true);
+        this.update(
+          "Running",
+          action || vehicle ? seen : "Просмотр · без ввода",
+          !vehicle || first,
+        );
       }
       if (action) {
         if (!seen) return this.finish("Stopped", "Меню не открыто");
@@ -1489,21 +1748,42 @@ function service(m, label, total, complete) {
 function refuel(m) {
   const o = m.options,
     d = m.data;
-  d.label = "Колонка · бак 100 л";
-  d.menu = { title: "Топливо", level: o.level, price: o.price };
-  d.total = Math.min(o.liters, 100 - o.level, Math.floor(o.spend / o.price));
+  d.total = Math.min(
+    o.liters,
+    +(150 - o.level).toFixed(3),
+    Math.floor(o.spend / o.price),
+  );
   d.value = 0;
   if (!d.total)
     return m.finish(
       "Stopped",
-      o.level === 100 ? "Бак полон" : "Недостаточный лимит",
+      o.level === 150 ? "Бак полон" : "Недостаточный лимит",
     );
-  service(
-    m,
-    d.label,
-    d.total,
-    "Заправлено " + d.total + " л · $" + d.total * o.price,
-  );
+  let held = false;
+  function pulse() {
+    d.value = Math.min(d.total, d.value + Math.ceil(d.total / 16));
+    if (d.value === d.total)
+      return m.finish(
+        "Completed",
+        "Заправлено " + d.value + " · $" + (d.value * o.price).toFixed(2),
+      );
+    m.update("Running");
+    m.later(o.delay, pulse);
+  }
+  d.hold = () => {
+    if (held || !active(m) || m.data !== d) return;
+    held = true;
+    m.update("Running");
+    m.later(o.delay, pulse);
+  };
+  d.release = () => {
+    if (!held || !active(m) || m.data !== d) return;
+    held = false;
+    m.cancel();
+    m.update("Waiting", "Удерживайте кнопку");
+  };
+  if (o.manual) m.update("Waiting", "Удерживайте кнопку");
+  else d.hold();
 }
 function garage(m) {
   const o = m.options;
@@ -1517,9 +1797,12 @@ function garage(m) {
 function storage(m) {
   const o = m.options;
   m.data.label = o.item + " · " + (o.out ? "из хранилища" : "в хранилище");
-  if (o.used > o.capacity || o.quantity > o.capacity - o.used)
+  if (
+    o.used > o.capacity ||
+    o.quantity > (o.out ? 12 - o.supply : o.capacity - o.used)
+  )
     return m.finish("Stopped", "Недостаточно места");
-  if (o.quantity > o.supply)
+  if (o.quantity > (o.out ? o.used : o.supply))
     return m.finish("Stopped", "Недостаточно предметов");
   service(m, m.data.label, o.quantity, "Перенесено · " + o.quantity);
 }
@@ -1759,10 +2042,23 @@ function rewardTime(i) {
   return start.getTime();
 }
 function season(c) {
+  clearTimeout(season.timer);
   const ev = p.event;
-  c.innerHTML = `<h2>${esc(ev?.name || "Зимние награды")}</h2><p>Личный календарь по местному времени. Получите награду в игре и отметьте её здесь.</p>
- ${ev ? `<div id="calendar"></div><label><input type="checkbox" id="remind" ${ev.notify ? "checked" : ""}>Сообщать о доступности</label><h3>Получено</h3>${ev.days.map((x, i) => (x ? `<p>День ${i + 1} · ${new Date(x).toLocaleString("ru")}</p>` : "")).join("") || "Пока нет отметок"}` : ""}
- <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="24" required></label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
+  const tracks = ev
+    ? [["Standard", ev.days], ...(ev.premium ? [["Premium", ev.premium]] : [])]
+    : [];
+  c.innerHTML = `<h2>${esc(ev?.name || "Зимние награды")}</h2>
+ <p>Шкала времени локальная. После получения в игре отметьте награду в нужном ряду. Метка у ёлки служит подсказкой.</p>
+ <p id="passState"></p>
+ ${
+   ev
+     ? `<div id="calendar"></div><label class="option"><input type="checkbox" id="remind" ${ev.notify ? "checked" : ""}>Сообщать о доступности</label>
+ ${ev.premium ? "" : '<button id="premium">Добавить Premium Pass</button>'}
+ <details><summary>Получено</summary>${tracks.flatMap(([name, days]) => days.map((x, i) => (x ? `<p>${name} · День ${i + 1} · ${new Date(x).toLocaleString("ru")}</p>` : ""))).join("") || "Пока нет отметок"}</details>`
+     : ""
+ }
+ <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="45" required></label><label class="option"><input type="checkbox" name="premium">Есть Premium Pass</label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
+  showPass();
   $("newSeason").onsubmit = (e) => {
     e.preventDefault();
     const o = Object.fromEntries(new FormData(e.target));
@@ -1770,6 +2066,7 @@ function season(c) {
       name: o.name,
       start: o.start,
       days: Array(+o.count).fill(null),
+      premium: o.premium ? Array(+o.count).fill(null) : null,
       notify: false,
     };
     save();
@@ -1777,27 +2074,67 @@ function season(c) {
     scheduleRewards();
   };
   if (!ev) return;
+  if ($("premium"))
+    $("premium").onclick = () => {
+      ev.premium = ev.days.map(() => null);
+      save();
+      season(c);
+    };
   $("remind").onchange = (e) => {
     ev.notify = e.target.checked;
     save();
     scheduleRewards();
   };
-  clearTimeout(season.timer);
+  const cal = $("calendar");
+  cal.innerHTML = `<p id="remaining"></p><div class="passes">${tracks.map(([name, days], row) => `<div class="passRow" style="grid-template-columns:110px repeat(${days.length},95px)"><b>${name}<br>Pass</b>${days.map((stamp, i) => `<button data-day="${i}" data-row="${row}">День ${i + 1}<small></small></button>`).join("")}</div>`).join("")}</div>`;
+  const strip = cal.querySelector(".passes");
+  strip.scrollLeft =
+    ev.scroll ??
+    Math.max(0, ev.days.findIndex((_, i) => rewardTime(i) > Date.now()) - 2) *
+      103;
+  cal.onclick = (e) => {
+    const b = e.target.closest("[data-day]");
+    if (!b || b.disabled) return;
+    const { day, row } = b.dataset;
+    if (rewardTime(+day) > Date.now()) return;
+    tracks[row][1][day] = Date.now();
+    save();
+    const x = strip.scrollLeft;
+    season(c);
+    c.querySelector(".passes").scrollLeft = x;
+    scheduleRewards();
+  };
   function refresh() {
-    if (!$("calendar")) return;
-    const next = ev.days.findIndex((_, i) => rewardTime(i) > Date.now());
-    $("calendar").innerHTML =
-      `<p>${next < 0 ? "Все дни открыты" : "До следующей награды · " + elapsed(rewardTime(next) - Date.now())}</p><div class="days">${ev.days.map((v, i) => `<button data-day="${i}" ${v || rewardTime(i) > Date.now() ? "disabled" : ""}>${i + 1}<small>${v ? "Получено" : rewardTime(i) > Date.now() ? "Закрыто" : "Отметить"}</small></button>`).join("")}</div>`;
-    for (const b of $("calendar").querySelectorAll("button"))
-      b.onclick = () => {
-        ev.days[b.dataset.day] = Date.now();
-        save();
-        season(c);
-        scheduleRewards();
-      };
+    if (!cal.isConnected) return;
+    const now = Date.now(),
+      next = ev.days.findIndex((_, i) => rewardTime(i) > now);
+    $("remaining").textContent =
+      next < 0
+        ? "Все дни открыты"
+        : "До следующей награды · " + elapsed(rewardTime(next) - now);
+    for (const b of cal.querySelectorAll("button")) {
+      const { day, row } = b.dataset,
+        got = tracks[row][1][day],
+        locked = rewardTime(+day) > now;
+      const text = got ? "Получено" : locked ? "Закрыто" : "Отметить";
+      if (b.lastChild.textContent !== text) {
+        b.disabled = !!got || locked;
+        b.lastChild.textContent = text;
+        b.classList.toggle("claimed", !!got);
+      }
+    }
     if (next >= 0) season.timer = setTimeout(refresh, 1000);
   }
   refresh();
+}
+function showPass() {
+  if ($("passState"))
+    $("passState").textContent =
+      latest.Menu === "Метка у ёлки"
+        ? "Видна красная метка · проверьте пропуск"
+        : latest.Menu === "Зимний пропуск открыт"
+          ? latest.Menu
+          : "";
 }
 function scheduleRewards() {
   if (seasonJob) clock.clear(seasonJob);
@@ -1805,9 +2142,13 @@ function scheduleRewards() {
   if (!ev?.notify) return;
   let next = Infinity;
   ev.days.forEach((x, i) => {
-    if (x) return;
+    if (x && (!ev.premium || ev.premium[i])) return;
     const wait = rewardTime(i) - Date.now();
-    if (wait <= 0 && i > (ev.last ?? -1)) {
+    if (
+      wait <= 0 &&
+      i > (ev.last ?? -1) &&
+      (i + 1 === ev.days.length || rewardTime(i + 1) > Date.now())
+    ) {
       ev.last = i;
       save();
       hud("reward", "Доступна награда · день " + (i + 1), "Completed");
@@ -1861,6 +2202,17 @@ async function startServices() {
     const result = await sdSnapshot();
     if (generation !== startServices.generation) return;
     latest = result;
+    showPass();
+    if (
+      s.monitor &&
+      p.event?.notify &&
+      latest.Menu === "Метка у ёлки" &&
+      Date.now() - (p.event.alertAt || 0) > 3600000
+    ) {
+      p.event.alertAt = Date.now();
+      save();
+      hud("reward", "Метка у ёлки · проверьте пропуск", "Waiting");
+    }
     if (prev && prev !== latest.State && latest.State !== "Выключен")
       hud(
         "monitor",
@@ -1982,43 +2334,101 @@ function dev(c) {
     };
 }
 function serviceFields(id) {
+  if (app.observe) return "";
+  if (id === "fuel")
+    return `<label>Удерживать вручную<input data-option="fuel" class="switch" type="checkbox" name="manual" ${p.fuel.manual ? "checked" : ""}></label>`;
   if (id === "storage")
-    return `<label>Предмет<input id="item" maxlength="40" value="${esc(p.storage.item)}"></label><label>Направление<select id="direction"><option>В хранилище</option><option ${p.storage.out ? "selected" : ""}>Из хранилища</option></select></label>`;
+    return `<label>Жильё<select id="homeType"><option value="6">Квартира или дом · 6</option><option value="24" ${p.storage.capacity === 24 ? "selected" : ""}>Пентхаус · 24</option></select></label><label>Предмет<input id="item" maxlength="40" value="${esc(p.storage.item)}"></label><label>Направление<select id="direction"><option>В хранилище</option><option ${p.storage.out ? "selected" : ""}>Из хранилища</option></select></label>`;
   if (id === "garage") return '<div id="fleet"></div>';
   return "";
 }
+const showroom = [
+  ["Kawasako Shinobi H2", "#485760", "MOTORBIKE"],
+  ["Pulse X1", "#efffff", "MOTORBIKE"],
+  ["Astor Valkyra", "#8ce4ba", "SPORTS"],
+  ["Koenix Jeska", "#ff397f", "SPORTS"],
+  ["Biscione Tazzio", "#ff292f", "SPORTS"],
+  ["Velarri GP-01", "#ffffff", "SPORTS"],
+  ["Ladov Klassik", "#ce733b", "SEDAN"],
+  ["Luxen LFX", "#ffaa29", "SPORTS"],
+  ["Veylan V1", "#faa330", "SPORTS"],
+];
+function modelArt(v, i) {
+  const [, paint, type] = showroom.find((row) => row[0] === v.name) || [
+    "",
+    "#c5d9f6",
+    "CUSTOM",
+  ];
+  const bike = type === "MOTORBIKE",
+    sedan = type === "SEDAN";
+  const wheels = (bike ? [48, 149] : [42, 156])
+    .map(
+      (x) =>
+        `<circle cx="${x}" cy="65" r="${bike ? 21 : 16}" fill="#0a0c14" stroke="#373242"/><circle cx="${x}" cy="65" r="10" fill="#242937" stroke="#858a97" stroke-width="2"/><path d="M${x - 7} 59l14 12m0-12l-14 12" stroke="#788190" stroke-width="3"/>`,
+    )
+    .join("");
+  return `<sup>${i === 5 ? "LEGEND" : type === "CUSTOM" ? "CUSTOM" : "LIMITED"}<span>${type}</span></sup><svg viewBox="0 0 200 92" aria-hidden="true"><ellipse cx="100" cy="78" rx="90" ry="7" fill="#0006"/><g fill="${paint}">${bike ? `<path d="M48 65L72 20L97 61L150 65L112 36" fill="none" stroke="#758091" stroke-width="7"/><path d="M40 34L74 7L69 25L92 20L117 34L166 24L135 43L106 72H82L67 38Z"/><path d="M51 31L74 7L69 25Z M95 37L133 39L109 57Z" fill="#172132"/>` : `<path d="M9 68L14 47L56 39L88 19H131L158 36L185 42L191 63L172 69Z"/><path d="${sedan ? "M62 39L89 22H130L149 39Z" : "M56 42L93 22H127L146 35Z"}" fill="#162030"/><path d="M96 21L89 43" stroke="${paint}" stroke-width="4"/><path d="M60 56L141 44L107 64H62Z" fill="#0005"/><path d="M15 51L39 47L21 57Z" fill="white"/><path d="M182 45L189 50L177 52Z" fill="#fa363f"/>`}</g>${wheels}</svg>`;
+}
 function fleet() {
-  const g = p.garage,
-    el = $("fleet");
+  const el = $("fleet"),
+    g = p.garage;
   if (!el) return;
-  el.innerHTML = `<form><input placeholder="Название автомобиля" maxlength="40" required><button>Добавить</button></form>${g.cars.map((v, i) => `<div class="record"><button data-index="${i}" class="${v.name === g.car ? "chosen" : ""}">${esc(v.name)} · ${v.name === g.car ? "По умолчанию" : "Выбрать"}</button><button data-star="${i}">${v.star ? "В избранном" : "В избранное"}</button><button data-del="${i}" aria-label="Удалить">${svg("close")}</button></div>`).join("")}`;
+  el.innerHTML = `<form><input placeholder="Название автомобиля" maxlength="40" required><button>Добавить</button><button type="button" id="examples">Примеры со снимка</button></form><div class="showroom"><div class="line"><b>VEHICLE SPAWNER</b><input type="search" placeholder="Поиск машин…"><select aria-label="Сортировка"><option>Все</option><option>Избранное</option><option>А–Я</option></select></div><div class="models"></div></div>`;
+  const grid = el.querySelector(".models"),
+    q = el.querySelector("input[type=search]"),
+    sort = el.querySelector("select");
+  function draw() {
+    const rows = g.cars
+      .map((v, i) => ({ v, i }))
+      .filter(
+        ({ v }) =>
+          v.name.toLowerCase().includes(q.value.trim().toLowerCase()) &&
+          (sort.selectedIndex !== 1 || v.star),
+      );
+    if (sort.selectedIndex === 2)
+      rows.sort((a, b) => a.v.name.localeCompare(b.v.name));
+    grid.innerHTML =
+      rows
+        .map(({ v, i }) => {
+          const n = showroom.findIndex((row) => row[0] === v.name);
+          return `<div class="model ${n === 5 ? "gold" : ""}"><button data-index="${i}" aria-pressed="${v.name === g.car}">${modelArt(v, n)}<b>${esc(v.name)}</b></button><button data-star="${i}" aria-label="Избранное" aria-pressed="${!!v.star}">★</button><button data-del="${i}" aria-label="Удалить">×</button></div>`;
+        })
+        .join("") || "<p>Нет машин</p>";
+  }
+  function add(name, star = false) {
+    if (name && g.cars.length < 24 && !g.cars.some((v) => v.name === name)) {
+      g.cars.push({ name, star });
+      if (!g.car) g.car = name;
+    }
+  }
+  q.oninput = sort.onchange = draw;
   el.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
-    const name = e.target.querySelector("input").value.trim();
-    if (!name || g.cars.length >= 24 || g.cars.some((v) => v.name === name))
-      return;
-    g.cars.push({ name });
-    if (!g.car) g.car = name;
+    add(e.target.querySelector("input").value.trim());
+    e.target.reset();
+    q.value = "";
+    sort.selectedIndex = 0;
     save();
-    fleet();
+    draw();
   };
-  for (const b of el.querySelectorAll("[data-index],[data-star],[data-del]"))
-    b.onclick = () => {
-      const a = b.dataset;
-      if (a.index != null) g.car = g.cars[a.index].name;
-      if (a.star != null) {
-        const v = g.cars[a.star];
-        v.star = !v.star;
-        g.cars.sort((a, b) => Number(!!b.star) - Number(!!a.star));
-      }
-      if (a.del != null) {
-        g.cars.splice(+a.del, 1);
-        if (!g.cars.some((v) => v.name === g.car))
-          g.car = g.cars[0]?.name || "";
-      }
-      save();
-      fleet();
-    };
+  $("examples").onclick = () => {
+    showroom.forEach(([name], i) => add(name, i > 0 && i < 6));
+    save();
+    draw();
+  };
+  grid.onclick = (e) => {
+    const a = e.target.closest("button")?.dataset;
+    if (!a) return;
+    if (a.index != null) g.car = g.cars[a.index].name;
+    if (a.star != null) g.cars[a.star].star = !g.cars[a.star].star;
+    if (a.del != null) {
+      const [v] = g.cars.splice(+a.del, 1);
+      if (v.name === g.car) g.car = g.cars[0]?.name || "";
+    }
+    save();
+    draw();
+  };
+  draw();
 }
 </script><script>const paths = {
   fuel: "M3 21h13M5 21V3h10v18M5 10h10M15 13h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V8l-4-4",
@@ -2190,12 +2600,7 @@ function bindings() {
       .filter((id) => p.player && p[id].enabled)
       .map((id) => p[id].bind),
     ...ids
-      .filter(
-        (id) =>
-          catalog[id].role === app.role &&
-          p[id].enabled &&
-          !(app.observe && catalog[id].scene === "service"),
-      )
+      .filter((id) => catalog[id].role === app.role && p[id].enabled)
       .map((id) => p[id].bind),
   ];
 }
@@ -2303,14 +2708,14 @@ for (const ev of ["dragover", "drop"])
 const titles = {
   position: "Высота от верха, %",
   panels: "Отсеки",
-  level: "В баке, л",
-  liters: "Долить, л",
+  level: "В баке из 150",
+  liters: "Долить, ед.",
   price: "Цена за литр, $",
   spend: "Лимит, $",
   quantity: "Количество",
   capacity: "Вместимость",
-  used: "Занято",
-  supply: "Доступно",
+  used: "В шкафу",
+  supply: "В рюкзаке из 12",
   delay: "Задержка, мс",
   budget: "Лимит, $",
   target: "Порог NPC, $",
@@ -2322,16 +2727,19 @@ const titles = {
   opacity: "Непрозрачность, %",
 };
 function fields(id) {
+  if (app.observe && catalog[id].scene === "service")
+    return "Только наблюдение · без ввода";
   return Object.keys(p[id])
     .filter(
       (key) =>
         limits[key] &&
+        key !== "capacity" &&
         (!app.observe ||
           !["target", "stock", "full", "seconds", "panels"].includes(key)),
     )
     .map(
       (key) =>
-        `<label>${titles[key]}<input type="number" min="${limits[key][0]}" max="${limits[key][1]}" data-option="${id}" name="${key}" value="${p[id][key]}"></label>`,
+        `<label>${titles[key]}<input type="number" step="${key === "level" ? 0.001 : 1}" min="${limits[key][0]}" max="${limits[key][1]}" data-option="${id}" name="${key}" value="${p[id][key]}"></label>`,
     )
     .join("");
 }
@@ -2342,7 +2750,9 @@ document.addEventListener("change", (e) => {
   if (t.type === "checkbox") p[id][t.name] = t.checked;
   else {
     const n = t.valueAsNumber;
-    t.value = p[id][t.name] = Number.isInteger(n)
+    t.value = p[id][t.name] = (
+      t.name === "level" ? Number.isFinite(n) : Number.isInteger(n)
+    )
       ? Math.max(+t.min, Math.min(+t.max, n))
       : p[id][t.name];
   }
@@ -2430,7 +2840,7 @@ function actionPicker(id) {
 function card(id) {
   const c = catalog[id];
   return `<article id="${id}"><div class="head">
- <button class="summary" aria-expanded="false"><span class="tile">${svg(id)}</span><span><b>${c.name}</b><small>${c.desc}</small></span></button>
+ <button class="summary" aria-expanded="false"><span class="tile">${svg(id)}</span><span><b>${c.name}</b><small>${app.observe && id === "fuel" ? "Уровень по шкале · приблизительно" : app.observe && id === "garage" ? "Проверка окна Vehicle Spawner" : app.observe && id === "storage" ? "Проверка окна ARMORY" : c.desc}</small></span></button>
  <span class="status"></span>${bindButton(id)}
  <input aria-label="Включить ${c.name}" class="switch" type="checkbox" ${p[id].enabled ? "checked" : ""}>
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
@@ -2450,11 +2860,7 @@ function select(role, live = false) {
     $("desk").replaceChildren();
     return;
   }
-  const list = ids.filter(
-    (id) =>
-      catalog[id].role === role &&
-      !(app.observe && catalog[id].scene === "service"),
-  );
+  const list = ids.filter((id) => catalog[id].role === role);
   $("desk").innerHTML =
     `<div class="line"><h2>${roles[role]}</h2><button id="back">${svg("back")}Сменить роль</button></div>
  <p>Включите функцию и нажмите её горячую клавишу. Повторное нажатие остановит сценарий.</p>` +
@@ -2489,6 +2895,11 @@ function select(role, live = false) {
     }
   }
   fleet();
+  if ($("homeType"))
+    $("homeType").onchange = (e) => {
+      p.storage.capacity = +e.target.value;
+      save();
+    };
   if ($("item"))
     $("item").onchange = (e) => {
       p.storage.item = e.target.value.trim() || "Инструменты";
@@ -2534,7 +2945,7 @@ function select(role, live = false) {
       el.querySelector(".picker").after(row);
       el.refreshProgress();
     }
-    const picker = el.querySelector("select");
+    const picker = el.querySelector(".picker select");
     if (picker)
       picker.onchange = () => {
         if (active(m)) m.finish("Stopped");
@@ -2595,12 +3006,13 @@ async function choose(button) {
 const scenes = {
   service({ data: d, id, options: o }) {
     const v = d.value || 0;
-    const label =
-      id === "fuel"
-        ? "Топливо · " + (o.level + v) + " / 100 л · $" + v * o.price
-        : id === "storage"
-          ? "Занято " + (o.used + v) + " / " + o.capacity
-          : "Гараж";
+    if (id === "storage") {
+      const amount = o.out ? -v : v;
+      const cells = (title, n, max) =>
+        `<section><b>${title}<span>${n} / ${max}</span></b><div>${Array.from({ length: max }, (_, i) => `<i>${i < n ? svg("storage") : ""}</i>`).join("")}</div></section>`;
+      return `<div class="armory"><b>ARMORY</b><div class="bins">${cells("Locker", o.used + amount, o.capacity)}${cells("Backpack", o.supply - amount, 12)}</div><aside><b>${esc(o.item)}</b><p>Ammo　—</p><p>Type　—</p>${o.out ? "В рюкзак" : "В шкаф"} · ${v} / ${o.quantity}<progress max="${o.quantity}" value="${v}"></progress></aside></div>`;
+    }
+    const label = "Гараж";
     return `<div class="game"><b>${esc(d.label || label)}</b><p>${label}</p><div class="bar"><div style="width:${d.total ? (100 * v) / d.total : 0}%"></div></div></div>`;
   },
   keys({ data: d, id, state }) {
@@ -2661,6 +3073,43 @@ function render(m) {
     return;
   }
   box.dataset.slot = id === "cargo" && m.state === "Waiting" ? d.queue[0] : "";
+  if (id === "fuel") {
+    if (box.session !== d) {
+      box.session = d;
+      box.innerHTML = `<button class="x" aria-label="Закрыть окно">${svg("close")}</button><div class="pump">${svg("fuel")}<div><output></output></div><button>Hold to Refill</button></div><small></small>`;
+      box.querySelector(".x").onclick = () => m.close();
+      const btn = box.querySelector(".pump button");
+      if (m.options.manual) {
+        btn.onpointerdown = (e) => {
+          if (e.button === 0 && e.isPrimary) {
+            btn.setPointerCapture(e.pointerId);
+            d.hold?.();
+          }
+        };
+        btn.onpointerup =
+          btn.onlostpointercapture =
+          btn.onpointercancel =
+          btn.onblur =
+            () => d.release?.();
+        btn.onkeydown = (e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            d.hold?.();
+          }
+        };
+        btn.onkeyup = () => d.release?.();
+      }
+    }
+    const level = m.options.level + d.value;
+    const bar = box.querySelector("output");
+    bar.textContent = level.toFixed(3) + " / 150 Fuel";
+    bar.parentNode.style.setProperty("--pct", level / 1.5 + "%");
+    box.querySelector(".pump button").disabled =
+      !active(m) || !m.options.manual;
+    box.querySelector("small").textContent =
+      m.note || "Стенд · $" + (d.value * m.options.price).toFixed(2);
+    return;
+  }
   const body = scenes[catalog[id].scene](m);
   box.innerHTML = `<button class="x" aria-label="Закрыть окно">${svg("close")}</button>${body}<small>${esc(m.note || labels[m.state])}</small>`;
   for (const b of box.querySelectorAll("[data-do]"))

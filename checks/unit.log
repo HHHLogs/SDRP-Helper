@@ -2,39 +2,42 @@
 > test
 > node --test tests/engine.test.cjs
 
-✔ disabled and wrong role never start (11.733011ms)
-✔ standby, repeat and switching roles cancel pending actions (0.87316ms)
-✔ settings round trip, conflict recovery, limits (10.365599ms)
-✔ free random keys, delay and completion (5.382354ms)
-✔ free timeout (0.658475ms)
-✔ hold random keys, delay and completion (0.418573ms)
-✔ hold timeout (0.406003ms)
-✔ NPC request then immediate stop on Approved (0.355598ms)
-✔ partial increment at maximum budget (1.347221ms)
-✔ cargo waits on progress, ignores other slots, consumes one per completion (1.453306ms)
-✔ empty inventory and prefilled slots (3.261189ms)
-✔ invalid progress fails closed (2.393698ms)
-✔ closing any simulated window cancels all work (2.405675ms)
-✔ panic with three concurrent jobs and muted notifications (0.616061ms)
-✔ idle load: no scheduled callbacks during 24 simulated hours (0.339303ms)
-✔ observation starts only on bind and stops when menu disappears (2.270441ms)
-✔ observation cancels on focus loss (2.696695ms)
-✔ late frame cannot resume stopped observation (1.388107ms)
-✔ one click per hotkey after delay; a second key cancels pending input (2.435861ms)
-✔ missing menu or focus loss does not launch a delayed action (2.101936ms)
-✔ trunk queue stops polling on repeat and ignores late result (0.444031ms)
-✔ border verifies a changed amount and never repeats an unconfirmed click (2.744127ms)
-✔ faster defaults migrate once and preserve custom delays (1.661481ms)
-✔ fuel respects tank capacity and cost (0.704976ms)
-✔ garage selection and favourite persist (0.321105ms)
-✔ storage checks capacity and inventory before transfer (0.285992ms)
-✔ six panel simulation fills fourteen cells (3.997962ms)
-✔ property records stay separate from panel shortcuts (0.606927ms)
-ℹ tests 28
+✔ disabled and wrong role never start (4.736748ms)
+✔ standby, repeat and switching roles cancel pending actions (1.560648ms)
+✔ settings round trip, conflict recovery, limits (8.472612ms)
+✔ free random keys, delay and completion (13.952493ms)
+✔ free timeout (4.774534ms)
+✔ hold random keys, delay and completion (1.141916ms)
+✔ hold timeout (0.954763ms)
+✔ NPC request then immediate stop on Approved (2.766931ms)
+✔ partial increment at maximum budget (3.03142ms)
+✔ cargo waits on progress, ignores other slots, consumes one per completion (5.835437ms)
+✔ empty inventory and prefilled slots (5.927887ms)
+✔ invalid progress fails closed (0.645705ms)
+✔ closing any simulated window cancels all work (5.38063ms)
+✔ panic with three concurrent jobs and muted notifications (0.528869ms)
+✔ idle load: no scheduled callbacks during 24 simulated hours (4.192254ms)
+✔ observation starts only on bind and stops when menu disappears (3.806051ms)
+✔ observation cancels on focus loss (0.464612ms)
+✔ late frame cannot resume stopped observation (0.429719ms)
+✔ one click per hotkey after delay; a second key cancels pending input (0.363068ms)
+✔ missing menu or focus loss does not launch a delayed action (0.425644ms)
+✔ trunk queue stops polling on repeat and ignores late result (0.904817ms)
+✔ border verifies a changed amount and never repeats an unconfirmed click (0.822182ms)
+✔ faster defaults migrate once and preserve custom delays (0.287815ms)
+✔ fuel respects tank capacity and cost (0.438362ms)
+✔ garage selection and favourite persist (0.306534ms)
+✔ storage checks capacity and inventory before transfer (0.268446ms)
+✔ six panel simulation fills fourteen cells (5.688285ms)
+✔ property records stay separate from panel shortcuts (1.728131ms)
+✔ hold, release and resume at fractional tank level (1.461528ms)
+✔ vehicle menu observation never sends input (3.092984ms)
+✔ penthouse 22/24 fits two items and rejects three (0.783624ms)
+ℹ tests 31
 ℹ suites 0
-ℹ pass 28
+ℹ pass 31
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 329.920039
+ℹ duration_ms 248.783461
