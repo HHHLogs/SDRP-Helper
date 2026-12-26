@@ -17,7 +17,16 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.25.x'
-      - run: go test -v -count=1 -run 'TestTelegram|TestWindowsServices|TestNegotiation|TestVehicle|TestQueue|TestSmooth|TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' .
+      - name: Check Windows input and module transitions
+        shell: pwsh
+        run: |
+          go test -v -count=1 -run 'TestTelegram|TestWindowsServices|TestNegotiation|TestVehicle|TestQueue|TestSmooth|TestWindowsClick|TestVirtualDesktop|TestWinInputLayout' . 2>&1 | Tee-Object -Variable report
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $reason = ($report | Select-String 'FAIL:|_test.go:|panic:|fatal error:|error:|\.go:\d+:' | Select-Object -Last 8) -join ' '
+            Write-Output "::error::$reason"
+          }
+          exit $code
         env:
           SD_CLICK_TEST: '1'
       - name: Verify WebView2 click bridge, tray and background operation
