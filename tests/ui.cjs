@@ -194,20 +194,26 @@ async function run() {
       });
       window.sdRoute = async (action, key, raw) => {
         window.rc = JSON.parse(raw || "{}");
-        if (action === "toggle") window.routeActive = !window.routeActive;
-        if (action === "disable" || action === "cancel") window.routeActive = false;
+        let saved = false;
+        if (action === "toggle") {
+          window.routeActive = !window.routeActive;
+          if (!window.routeActive && rc.Mode === "record") {
+            window.walkName = rc.Name;
+            saved = true;
+          }
+        }
+        if (action === "disable" || action === "cancel")
+          window.routeActive = false;
         return {
-          Connected: true,
           Running: !!window.routeActive,
-          Stage: window.routeActive ? "К продавцу" : "Готово",
-          Cycles: window.routeActive ? 1 : 0,
+          Success: saved,
+          Stage: window.routeActive ? "Повтор · " + rc.Name : "Готово",
           Seconds: 12,
-          Percent: window.routeActive ? 21 : 0,
-          Filled: window.routeActive ? 3 : 0,
-          Capacity: 14,
-          Bag: 0,
-          Coins: 185,
-          Routes: [{ Name: "Test 1", Car: 2, NPC: 1 }],
+          Count: 18,
+          Percent: 42,
+          Routes: window.walkName
+            ? [{ Name: window.walkName, Duration: 28500 }]
+            : [],
         };
       };
       window.sdProbe = async () => "Кнопка Windows получила клик";
@@ -383,10 +389,19 @@ async function run() {
     await click("#hub .x");
     await click("#route .summary");
     await page.check("#routeOn");
-    await page.selectOption("#routeSelect", "Test 1");
-    assert.equal(await page.inputValue("#route [name=Car]"), "2");
-    await page.selectOption("#routeSelect", "");
-    await page.fill("#route [name=Batch]", "3");
+    assert.equal(await page.inputValue("#routeMode"), "record");
+    await page.fill("#route [name=title]", "Машина — продавец");
+    await page.keyboard.press("Tab");
+    await page.evaluate(() => hot("F11"));
+    await page.waitForFunction(
+      () => document.querySelector("#routeSettings").disabled,
+    );
+    await page.evaluate(() => hot("F11"));
+    await page.waitForFunction(
+      () => document.querySelector("#routeMode").value === "play",
+    );
+    assert.equal(await page.inputValue("#routeSelect"), "Машина — продавец");
+    await page.fill("#route [name=Repeat]", "3");
     await page.keyboard.press("Tab");
     await page.evaluate(() => hot("F11"));
     await page.waitForFunction(
@@ -397,15 +412,17 @@ async function run() {
       path: "dist/route.png",
       style: "#island,#hud{visibility:hidden}",
     });
-    assert.equal(await page.evaluate(() => rc.Batch), 3);
-    assert.match(await page.textContent("#routeMeta"), /3 \/ 14 мест/);
+    assert.equal(await page.evaluate(() => rc.Repeat), 3);
+    assert.match(await page.textContent("#routeMeta"), /действий 18/);
     await page.evaluate(() => hot(p.panic));
     await page.waitForFunction(
       () => !document.querySelector("#routeSettings").disabled,
     );
     await page.uncheck("#routeOn");
     assert.deepEqual(errors, []);
-    console.log("Auto Route selection, settings, command and panic OK");
+    console.log(
+      "Auto Route record, save, playback, settings, command and panic OK",
+    );
     console.log("UI OK", file);
   } finally {
     server?.close();

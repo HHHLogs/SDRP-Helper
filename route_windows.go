@@ -2,95 +2,330 @@ package main
 
 import (
 	"encoding/json"
-	"golang.org/x/sys/windows"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unsafe"
 )
 
-func studioWindow(h uintptr) bool {
-	if h == 0 || call("GetForegroundWindow") != h {
-		return false
+type walker struct {
+	sync.Mutex
+	path    string
+	enabled bool
+	tapes   []walkTape
+	status  walkStatus
+	opts    walkOptions
+	tape    walkTape
+	window  uintptr
+	start   time.Time
+	run     chan struct{}
+	replay  walkReplay
+	held    uint16
+	waiting bool
+}
+
+func walkSize(h uintptr) (int32, int32) {
+	var rect [4]int32
+	if call("GetClientRect", h, uintptr(unsafe.Pointer(&rect))) == 0 {
+		return 0, 0
 	}
-	var pid uint32
-	call("GetWindowThreadProcessId", h, uintptr(unsafe.Pointer(&pid)))
-	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
-	if err != nil {
-		return false
-	}
-	defer windows.CloseHandle(snap)
-	var entry windows.ProcessEntry32
-	entry.Size = uint32(unsafe.Sizeof(entry))
-	for err = windows.Process32First(snap, &entry); err == nil; err = windows.Process32Next(snap, &entry) {
-		if entry.ProcessID == pid {
-			return strings.EqualFold(windows.UTF16ToString(entry.ExeFile[:]), "RobloxStudioBeta.exe")
+	return rect[2], rect[3]
+}
+func walkDown(v uintptr) bool { return call("GetAsyncKeyState", v)&0x8000 != 0 }
+func walkMask(clicks bool) uint16 {
+	var mask uint16
+	for i, v := range walkKeys {
+		if (v != 1 || clicks) && walkDown(v) {
+			mask |= 1 << i
 		}
 	}
-	return false
+	return mask
+}
+func walkColors(h uintptr, p point) []uint32 {
+	dc := call("GetDC", h)
+	if dc == 0 {
+		return nil
+	}
+	defer call("ReleaseDC", h, dc)
+	var colors []uint32
+	for y := -8; y <= 8; y += 8 {
+		for x := -8; x <= 8; x += 8 {
+			c := uint32(g("GetPixel", dc, uintptr(int(p.X)+x), uintptr(int(p.Y)+y)))
+			if c == 0xffffffff {
+				return nil
+			}
+			colors = append(colors, c)
+		}
+	}
+	return colors
+}
+func (w *walker) foreground() bool {
+	return w.window != 0 && call("GetForegroundWindow") == w.window && call("IsIconic", w.window) == 0 && call("IsWindowVisible", w.window) != 0
+}
+func (w *walker) apply(s walkStep) string {
+	for i, v := range walkKeys {
+		bit := uint16(1) << i
+		if (w.held^s.Mask)&bit == 0 {
+			continue
+		}
+		down := s.Mask&bit != 0
+		e := winInput{Kind: 1, DX: int32(v)}
+		if !down {
+			e.Data = 2
+		}
+		if v == 1 {
+			e = winInput{Flags: leftUp}
+			if down {
+				p := point{s.X, s.Y}
+				if !w.foreground() || call("ClientToScreen", w.window, uintptr(unsafe.Pointer(&p))) == 0 || !visibleAt(w.window, p) || !sameButton(s.Colors, walkColors(w.window, point{s.X, s.Y})) {
+					return "Кнопка изменилась · клик отменён"
+				}
+				if call("SetCursorPos", uintptr(p.X), uintptr(p.Y)) == 0 || !cursorAt(p) || !visibleAt(w.window, p) {
+					return "Курсор заблокирован"
+				}
+				e.Flags = leftDown
+			}
+		}
+		if down && !w.foreground() {
+			return "Фокус Roblox потерян"
+		}
+		if reason := inputEvent(e, "Auto Route"); reason != "" {
+			return reason
+		}
+		w.held ^= bit
+	}
+	return ""
+}
+func (w *walker) stop(stage, reason string, success bool) {
+	if w.run != nil {
+		close(w.run)
+		w.run = nil
+	}
+	if err := w.apply(walkStep{}); err != "" {
+		reason = err
+		success = false
+		w.apply(walkStep{})
+	}
+	w.status.Running = false
+	w.status.Stage, w.status.Error, w.status.Success = stage, reason, success
+	if success {
+		w.status.Percent = 100
+	}
+}
+func (w *walker) tick(ms int) {
+	t := &w.tape
+	a, b := walkSize(w.window)
+	if !w.foreground() || a != t.Width || b != t.Height {
+		w.stop("Стоп", "Фокус или размер окна изменился", false)
+		return
+	}
+	if walkDown(13) || walkDown(191) || walkDown(27) || walkDown(2) {
+		w.stop("Стоп", "Чат, меню или поворот мышью", false)
+		return
+	}
+	if w.waiting {
+		if modifiersHeld() {
+			if ms > 1800 {
+				w.stop("Стоп", "Отпустите модификаторы", false)
+			}
+			return
+		}
+		w.start = time.Now()
+		w.waiting = false
+		ms = 0
+	}
+	if ms > w.opts.Limit*1000 {
+		w.stop("Стоп", "Достигнут лимит времени", false)
+		return
+	}
+	w.status.Seconds = ms / 1000
+	if w.opts.Mode == "record" {
+		s := walkStep{MS: ms, Mask: walkMask(w.opts.Clicks)}
+		if s.Mask&clickBit != 0 && (len(t.Steps) == 0 || t.Steps[len(t.Steps)-1].Mask&clickBit == 0) {
+			p, ok := cursor()
+			if !ok || !visibleAt(w.window, p) || call("ScreenToClient", w.window, uintptr(unsafe.Pointer(&p))) == 0 {
+				w.stop("Стоп", "Клик вне окна", false)
+				return
+			}
+			s.X, s.Y = p.X, p.Y
+			s.Colors = walkColors(w.window, p)
+		}
+		t.appendChange(s)
+		w.status.Count = len(t.Steps)
+		w.status.Percent = ms / (w.opts.Limit * 10)
+		if len(t.Steps) >= 6000 {
+			w.stop("Стоп", "Слишком длинная запись", false)
+		}
+		return
+	}
+	done, reason := w.replay.advance(*t, ms, w.opts.Repeat, w.apply)
+	w.status.Count = w.replay.index
+	w.status.Cycles = w.replay.cycles
+	w.status.Percent = min(100, 100*(w.replay.cycles*t.duration()+ms-w.replay.base)/(w.opts.Repeat*t.duration()))
+	if reason != "" {
+		w.stop("Стоп", reason, false)
+	} else if done {
+		w.stop("Воспроизведение завершено", "", true)
+	}
+}
+func (w *walker) loop(run chan struct{}) {
+	defer physicalPixels()()
+	clock := time.NewTicker(10 * time.Millisecond)
+	defer clock.Stop()
+	for {
+		select {
+		case <-run:
+			return
+		case <-clock.C:
+			w.Lock()
+			if run != w.run {
+				w.Unlock()
+				return
+			}
+			w.tick(int(time.Since(w.start).Milliseconds()))
+			w.Unlock()
+		}
+	}
+}
+func (w *walker) toggle(key, raw string) string {
+	if w.run != nil {
+		if w.opts.Mode == "play" {
+			w.stop("Остановлено", "", false)
+			return ""
+		}
+		ms := int(time.Since(w.start).Milliseconds())
+		w.tick(ms)
+		if w.run == nil {
+			return ""
+		}
+		w.tape.appendChange(walkStep{MS: ms})
+		w.tape.EndMS = ms
+		if !w.tape.valid() {
+			w.stop("Стоп", "Нет движения WASD или неверный клик", false)
+			return ""
+		}
+		next := append(w.tapes, w.tape)
+		if saveWalk(w.path, next) != nil {
+			w.stop("Стоп", "Не удалось сохранить маршрут · проверьте размер библиотеки", false)
+			return ""
+		}
+		w.tapes = next
+		w.stop("Маршрут сохранён", "", true)
+		return ""
+	}
+	h := armed.window
+	if !w.enabled || armed.key != key || time.Now().After(armed.until) || !player(h) || call("GetForegroundWindow") != h {
+		return "Нажмите бинд в окне Roblox"
+	}
+	armed.window = 0
+	var o walkOptions
+	if json.Unmarshal([]byte(raw), &o) != nil || o.Limit < 10 || o.Limit > 3600 || o.Repeat < 1 || o.Repeat > 50 {
+		return "Проверьте настройки"
+	}
+	o.Name = strings.TrimSpace(o.Name)
+	if o.Name == "" || len([]rune(o.Name)) > 32 {
+		return "Укажите название или выберите маршрут"
+	}
+	_, vk := keyCode(key)
+	for _, v := range walkKeys {
+		if vk == v {
+			return "Выберите бинд вне клавиш маршрута"
+		}
+	}
+	width, height := walkSize(h)
+	var selected walkTape
+	for _, t := range w.tapes {
+		if t.Name == o.Name {
+			selected = t
+		}
+	}
+	stage := "Запись · " + o.Name
+	if o.Mode == "record" {
+		if selected.Name != "" || len(w.tapes) >= 20 {
+			return "Имя занято или сохранено 20 маршрутов"
+		}
+		selected = walkTape{Name: o.Name, Width: width, Height: height}
+	} else if o.Mode == "play" {
+		if selected.Name == "" {
+			return "Сначала запишите маршрут"
+		}
+		if width != selected.Width || height != selected.Height {
+			return "Верните размер окна при записи"
+		}
+		if selected.summary().Clicks && !o.Clicks {
+			return "Разрешите клики в настройках маршрута"
+		}
+		if selected.duration()*o.Repeat > o.Limit*1000 {
+			return "Увеличьте лимит времени"
+		}
+		stage = "Повтор · " + o.Name
+	} else {
+		return "Неизвестный режим"
+	}
+	if walkMask(true)&^(1<<5) != 0 || walkDown(2) {
+		return "Отпустите модификаторы, движение и мышь"
+	}
+	w.waiting = modifiersHeld()
+	w.window, w.opts, w.tape, w.start = h, o, selected, time.Now()
+	w.status = walkStatus{Running: true, Stage: stage}
+	w.replay = walkReplay{}
+	w.run = make(chan struct{})
+	go w.loop(w.run)
+	return ""
 }
 func bindRoute(dir string) func() {
-	b := &routeBridge{dir: dir}
-	view.Bind("sdRoute", func(action, key, raw string) routeStatus {
-		b.Lock()
-		defer b.Unlock()
-		fail := func(msg string) routeStatus { s := b.read(); s.Error = msg; s.Success = false; return s }
+	w := &walker{path: filepath.Join(dir, "walks.json")}
+	view.Bind("sdRoute", func(action, key, raw string) walkStatus {
+		w.Lock()
+		defer w.Unlock()
+		var reason string
 		switch action {
 		case "enable":
-			if err := b.enable(); err != nil {
-				return fail("Не удалось открыть локальный порт 38971 или файл настроек")
+			if !w.enabled {
+				tapes, err := loadWalk(w.path)
+				if err != nil {
+					reason = err.Error()
+				} else {
+					w.enabled = true
+					w.tapes = tapes
+					w.status = walkStatus{Stage: "Готово · нажмите бинд в Roblox"}
+				}
 			}
-		case "disable":
-			b.disable()
-		case "map":
-			if b.server == nil {
-				return fail("Включите Auto Route")
+		case "disable", "cancel":
+			w.stop("Остановлено", "", false)
+			if action == "disable" {
+				w.enabled = false
 			}
-			path := filepath.Join(dir, "AutoRoute.rbxlx")
-			if _, err := os.Stat(path); err == nil {
-				path = filepath.Join(dir, "AutoRoute-"+time.Now().Format("20060102-150405.000")+".rbxlx")
-			}
-			if err := os.WriteFile(path, place(b.secret), 0600); err != nil {
-				return fail("Ошибка создания карты")
-			}
-			b.status.File = path
-			go func() { _ = exec.Command("explorer.exe", "/select,", path).Run() }()
 		case "toggle":
-			if b.status.Running {
-				b.check(time.Now())
-				if b.status.Running && b.cmd.Mode == "record" {
-					b.finishRecording()
-				} else if b.status.Running {
-					b.stop("Остановлено", "", false)
-				}
-			} else {
-				h := armed.window
-				if b.server == nil || armed.key != key || time.Now().After(armed.until) || !studioWindow(h) {
-					return fail("Нажмите бинд в Studio")
-				}
-				armed.window = 0
-				b.focused = func() bool {
-					return call("GetForegroundWindow") == h && call("IsWindowVisible", h) != 0 && call("IsIconic", h) == 0
-				}
-				var c routeCommand
-				if json.Unmarshal([]byte(raw), &c) != nil {
-					return fail("Проверьте параметры")
-				}
-				if msg := b.begin(c, time.Now()); msg != "" {
-					return fail(msg)
+			defer physicalPixels()()
+			reason = w.toggle(key, raw)
+		case "delete":
+			var o walkOptions
+			if w.enabled && w.run == nil && json.Unmarshal([]byte(raw), &o) == nil {
+				for i, t := range w.tapes {
+					if t.Name == o.Name {
+						next := append(w.tapes[:i:i], w.tapes[i+1:]...)
+						if saveWalk(w.path, next) != nil {
+							reason = "Ошибка удаления"
+						} else {
+							w.tapes = next
+							w.status = walkStatus{Stage: "Маршрут удалён"}
+						}
+						break
+					}
 				}
 			}
-		case "cancel":
-			if b.status.Running {
-				b.stop("Остановлено", "", false)
-			}
-		case "status":
-		default:
-			return fail("Неизвестная команда")
 		}
-		return b.read()
+		if reason != "" {
+			w.status.Error = reason
+			w.status.Success = false
+		}
+		s := w.status
+		for _, t := range w.tapes {
+			s.Routes = append(s.Routes, t.summary())
+		}
+		return s
 	})
-	return func() { b.Lock(); defer b.Unlock(); b.disable() }
+	return func() { w.Lock(); defer w.Unlock(); w.stop("Выход", "", false) }
 }
