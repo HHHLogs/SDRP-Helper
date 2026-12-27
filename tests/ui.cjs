@@ -248,6 +248,10 @@ async function run() {
       window.sdRoute = async (action, key, raw) => {
         window.rc = JSON.parse(raw || "{}");
         let saved = false;
+        if (action === "landmark") {
+          window.mark = [key, rc.Name, rc.Mode];
+          saved = true;
+        }
         if (action === "toggle") {
           window.routeActive = !window.routeActive;
           if (!window.routeActive && rc.Mode === "record") {
@@ -258,6 +262,7 @@ async function run() {
         if (action === "disable" || action === "cancel")
           window.routeActive = false;
         return {
+          Draft: window.mark?.[2] === "record" ? window.mark[1] : "",
           Running: !!window.routeActive,
           Success: saved,
           Stage: window.routeActive ? "Повтор · " + rc.Name : "Готово",
@@ -265,7 +270,13 @@ async function run() {
           Count: 18,
           Percent: 42,
           Routes: window.walkName
-            ? [{ Name: window.walkName, Duration: 28500 }]
+            ? [
+                {
+                  Name: window.walkName,
+                  Duration: 28500,
+                  Camera: !!window.mark,
+                },
+              ]
             : [],
         };
       };
@@ -444,6 +455,18 @@ async function run() {
     await page.check("#routeOn");
     assert.equal(await page.inputValue("#routeMode"), "record");
     await page.fill("#route [name=title]", "Машина — продавец");
+    await click("#routeMark");
+    assert.match(await page.textContent("#markHelp"), /F5/);
+    await click("#routeMark");
+    assert.equal(await page.evaluate(() => learning), null);
+    await click("#routeMark");
+    await page.evaluate(() => hot("F5"));
+    assert.deepEqual(await page.evaluate(() => window.mark), [
+      "F5",
+      "Машина — продавец",
+      "record",
+    ]);
+    assert.ok(await page.isChecked("#route [name=Camera]"));
     await page.keyboard.press("Tab");
     await page.evaluate(() => hot("F11"));
     await page.waitForFunction(
@@ -454,6 +477,15 @@ async function run() {
       () => document.querySelector("#routeMode").value === "play",
     );
     assert.equal(await page.inputValue("#routeSelect"), "Машина — продавец");
+    await click("#routeMark");
+    await page.evaluate(() => hot("F5"));
+    assert.deepEqual(await page.evaluate(() => window.mark), [
+      "F5",
+      "Машина — продавец",
+      "play",
+    ]);
+    assert.match(await page.textContent("#markHelp"), /сохранён/);
+    console.log("Auto Route landmark selection, cancel and recalibration OK");
     await page.fill("#route [name=Repeat]", "3");
     await page.keyboard.press("Tab");
     await page.evaluate(() => hot("F11"));

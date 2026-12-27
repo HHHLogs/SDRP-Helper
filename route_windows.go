@@ -35,6 +35,7 @@ func walkKeyboard(v uintptr, down bool) (winInput, bool) {
 }
 
 type walker struct {
+	draft walkTape
 	align alignment
 	cargo routeCargo
 	sync.Mutex
@@ -273,6 +274,9 @@ func (w *walker) toggle(key, raw string) string {
 			return ""
 		}
 		w.tapes = next
+		if w.draft.Name == w.tape.Name {
+			w.draft = walkTape{}
+		}
 		w.status.Saved = true
 		if w.opts.AutoLoad {
 			w.opts.Mode = "play"
@@ -316,7 +320,14 @@ func (w *walker) toggle(key, raw string) string {
 		}
 		selected = walkTape{Name: o.Name, Width: width, Height: height}
 		if o.Camera {
-			selected.View = captureAngle(h)
+			if w.draft.Name == o.Name {
+				if width != w.draft.Width || height != w.draft.Height {
+					return "Верните размер окна при выборе ориентира"
+				}
+				selected.View = w.draft.View
+			} else {
+				selected.View = captureAngle(h)
+			}
 			if _, _, ok := cameraOffset(selected.View, selected.View); !ok {
 				return "Для фиксации выберите более различимый фон"
 			}
@@ -383,6 +394,9 @@ func bindRoute(dir string) func() {
 		case "toggle":
 			defer physicalPixels()()
 			reason = w.toggle(key, raw)
+		case "landmark":
+			defer physicalPixels()()
+			reason = w.landmark(key, raw)
 		case "delete":
 			var o walkOptions
 			if w.enabled && w.run == nil && json.Unmarshal([]byte(raw), &o) == nil {
@@ -405,6 +419,7 @@ func bindRoute(dir string) func() {
 			w.status.Success = false
 		}
 		s := w.status
+		s.Draft = w.draft.Name
 		for _, t := range w.tapes {
 			s.Routes = append(s.Routes, t.summary())
 		}

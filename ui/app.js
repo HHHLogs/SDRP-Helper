@@ -205,6 +205,16 @@ function cancelCapture() {
   capture = null;
 }
 window.hot = (key) => {
+  if (learning?.id === "routeView") {
+    if (key === learning.key && !capture) {
+      const target = learning;
+      cancelLandmark();
+      if (target.name !== landmarkName() || target.mode !== p.route.Mode)
+        return warn("Маршрут изменился");
+      return routeAction("landmark", key);
+    }
+    if (key === p.panic || key === p.route.bind) cancelLandmark();
+  }
   if (!capture && app.role === "civil" && window.sdRoute && p.route.enabled) {
     if (key === p.cargo.bind && lastRoute?.Running)
       return routeAction("cancel");

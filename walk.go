@@ -37,9 +37,10 @@ type walkOptions struct {
 type walkSummary struct {
 	Name            string
 	Duration, Steps int
-	Clicks          bool
+	Clicks, Camera  bool
 }
 type walkStatus struct {
+	Draft                                    string
 	Loading, Saved                           bool
 	Running, Success                         bool
 	Stage, Error                             string
@@ -79,7 +80,7 @@ func (t walkTape) valid() bool {
 	return used&15 != 0
 }
 func (t walkTape) summary() walkSummary {
-	a := walkSummary{t.Name, t.duration(), len(t.Steps), false}
+	a := walkSummary{t.Name, t.duration(), len(t.Steps), false, len(t.View) > 0}
 	for _, s := range t.Steps {
 		a.Clicks = a.Clicks || s.Mask&clickBit != 0
 	}
