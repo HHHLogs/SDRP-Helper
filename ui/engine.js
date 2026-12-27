@@ -138,6 +138,14 @@ function settings(raw = {}) {
   }
   p.player = raw?.player || null;
   p.history = Array.isArray(raw?.history) ? raw.history.slice(-60) : [];
+  p.widgets = {
+    fps: false,
+    ping: false,
+    session: false,
+    owned: false,
+    ...raw?.widgets,
+    mask: (raw?.widgets?.mask || 0) & 7,
+  };
   p.properties = Array.isArray(raw?.properties)
     ? raw.properties.slice(0, 30)
     : [];

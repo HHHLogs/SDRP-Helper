@@ -20,12 +20,14 @@ type walkStep struct {
 	Colors []uint32 `json:",omitempty"`
 }
 type walkTape struct {
+	View          []byte `json:",omitempty"`
 	Name          string
 	Width, Height int32
 	EndMS         int
 	Steps         []walkStep
 }
 type walkOptions struct {
+	Camera        bool
 	AutoLoad      bool
 	Delay         int
 	Mode, Name    string
@@ -52,6 +54,9 @@ func (t walkTape) duration() int {
 	return max(t.EndMS, t.Steps[len(t.Steps)-1].MS)
 }
 func (t walkTape) valid() bool {
+	if len(t.View) != 0 && len(t.View) != viewW*viewH {
+		return false
+	}
 	if strings.TrimSpace(t.Name) == "" || len([]rune(t.Name)) > 32 || t.Width < 1 || t.Height < 1 || len(t.Steps) < 2 || len(t.Steps) > 6000 || t.duration() > 3600000 || t.duration() < 100 || t.Steps[len(t.Steps)-1].Mask != 0 {
 		return false
 	}

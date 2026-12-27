@@ -104,8 +104,8 @@ func (w *walker) cargoResult(result observation) {
 		return
 	}
 	if result.Error != "" {
-		// Only a completed six-panel audit with free places authorizes another walk.
-		if c.phase == "load" && c.queue.checked.next(6) == 0 && c.queue.full.next(6) != 0 && w.replay.cycles < w.opts.Repeat && result.Error == c.queue.missing() {
+		// Refill a depleted backpack immediately. Only a full vehicle needs an audit.
+		if c.phase == "load" && w.replay.cycles < w.opts.Repeat && (result.Error == c.queue.depleted || (c.queue.checked.next(6) == 0 && c.queue.full.next(6) != 0 && result.Error == c.queue.missing())) {
 			c.phase = "close"
 			c.until = time.Now().Add(5 * time.Second)
 			w.status.Stage = result.Error + " · закрываю меню"
@@ -120,6 +120,7 @@ func (w *walker) resumeWalk(now time.Time) {
 	w.replay.base = int(now.Sub(w.start).Milliseconds())
 	w.status.Loading = false
 	w.status.Stage = "Повтор · " + w.tape.Name
+	w.resetAngle()
 	w.status.Count = 0
 	w.cargo = routeCargo{}
 }

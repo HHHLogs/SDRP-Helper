@@ -1230,3 +1230,13 @@ pre {
   background: linear-gradient(90deg, #ef3149, #ff8267);
   transition: width 0.25s;
 }
+.widget-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 36px;
+  margin: 20px 0;
+}
+.widget-options .option {
+  justify-content: flex-start;
+  gap: 14px;
+}

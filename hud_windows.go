@@ -69,12 +69,23 @@ func (win *hudWindow) paint(data string, ms, opacity, y int) {
 		return
 	}
 	if win.overlay == 0 {
-		win.overlay = call("CreateWindowExW", 0x80800a8, uintptr(unsafe.Pointer(wide("STATIC"))), 0, 0x80000000, 0, 0, 0, 0, 0, 0, 0, 0)
+		style := uintptr(0x80800a8)
+		if win == &addHUD {
+			style &^= 32
+		}
+		win.overlay = call("CreateWindowExW", style, uintptr(unsafe.Pointer(wide("STATIC"))), 0, 0x80000000, 0, 0, 0, 0, 0, 0, 0, 0)
+		if win.overlay != 0 && win == &addHUD {
+			controls.NewProc("SetWindowSubclass").Call(win.overlay, plusProc, 1, 0)
+		}
 		if win.overlay == 0 {
 			return
 		}
 	}
-	win.clear()
+	if ms == 0 && win.release != nil {
+		win.release()
+	} else {
+		win.clear()
+	}
 	version := win.generation
 	w, h := int32(cfg.Width), int32(cfg.Height)
 	rgba := image.NewRGBA(img.Bounds())
@@ -101,6 +112,14 @@ func (win *hudWindow) paint(data string, ms, opacity, y int) {
 	win.release = func() { g("SelectObject", dc, prev); g("DeleteObject", bm); g("DeleteDC", dc); win.release = nil }
 	drawFrame := func(f float64) {
 		pos := point{18 - int32((1-f)*float64(w+18)), (int32(call("GetSystemMetrics", 1)) - h) * int32(max(0, min(y, 100))) / 100}
+		switch win {
+		case &statHUD:
+			pos = point{widgetOrigin.X - w/2, widgetOrigin.Y}
+		case &ownedHUD:
+			pos = point{widgetOrigin.X - w/2, widgetOrigin.Y + 54}
+		case &addHUD:
+			pos = point{widgetOrigin.X + 118, widgetOrigin.Y + 60}
+		}
 		size, src := point{w, h}, point{}
 		blend := [4]byte{0, 0, byte(f * float64(opacity) * 2.55), 1}
 		call("UpdateLayeredWindow", win.overlay, 0, uintptr(unsafe.Pointer(&pos)), uintptr(unsafe.Pointer(&size)), dc, uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&blend)), 2)

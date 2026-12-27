@@ -76,6 +76,25 @@ async function run() {
     await click("#profileForm button");
     await page.waitForSelector("#civil");
     await click("#hubOpen");
+    await click("[data-tab=widgets]");
+    for (const k of ["fps", "ping", "session"])
+      await click("[data-widget=" + k + "]");
+    await click("#addOwned");
+    await click("[data-owned='0']");
+    await click("[data-owned='2']");
+    assert.equal(
+      await page.evaluate(
+        () => settings(JSON.parse(JSON.stringify(p))).widgets.mask,
+      ),
+      5,
+    );
+    assert.equal(
+      await page.evaluate(() =>
+        widgetText(p.widgets, { FPS: "53.3", RTT: "129.9" }, { Seconds: 61 }),
+      ),
+      "FPS  53.3    ·    RTT  129.9 мс    ·    Сессия  00:01:01",
+    );
+    await page.locator("#hub").screenshot({ path: "dist/widgets.png" });
     await click("[data-tab=homes]");
     await page.fill("#newHome input", "Test house");
     await click("#newHome button");
@@ -84,6 +103,40 @@ async function run() {
     await page.fill("[name=start]", "2025-01-01T12:00");
     await page.check("#newSeason [name=premium]");
     await click("#newSeason button");
+    assert.deepEqual(
+      await page.evaluate(() => {
+        const realNow = Date.now,
+          realHUD = hud,
+          ev = p.event,
+          counts = [];
+        try {
+          let count = 0;
+          hud = () => count++;
+          p.event = structuredClone(ev);
+          for (const [day, h, m] of [
+            [1, 2, 59],
+            [1, 3, 0],
+            [1, 3, 59],
+            [1, 4, 0],
+            [1, 5, 0],
+            [2, 3, 0],
+          ]) {
+            Date.now = () => new Date(2025, 0, day, h, m).getTime();
+            if (h === 5) p.event.days[0] = p.event.premium[0] = Date.now();
+            scheduleRewards();
+            counts.push(count);
+          }
+          return counts;
+        } finally {
+          Date.now = realNow;
+          hud = realHUD;
+          p.event = ev;
+          save();
+          scheduleRewards();
+        }
+      }),
+      [0, 1, 1, 2, 2, 3],
+    );
     await click("[data-row='0'][data-day='0']");
     assert.equal(await page.isEnabled("[data-row='1'][data-day='0']"), true);
     await click("[data-row='1'][data-day='0']");

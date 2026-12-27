@@ -35,6 +35,7 @@ func walkKeyboard(v uintptr, down bool) (winInput, bool) {
 }
 
 type walker struct {
+	align alignment
 	cargo routeCargo
 	sync.Mutex
 	path    string
@@ -176,6 +177,10 @@ func (w *walker) tick(ms int) {
 	w.status.Seconds = ms / 1000
 	if w.opts.Mode == "record" {
 		s := walkStep{MS: ms, Mask: walkMask(w.opts.Clicks)}
+		if w.opts.Camera && s.Mask&(1<<8|1<<9) != 0 {
+			w.stop("Стоп", "Поворот камеры при фиксации", false)
+			return
+		}
 		if s.Mask&clickBit != 0 && (len(t.Steps) == 0 || t.Steps[len(t.Steps)-1].Mask&clickBit == 0) {
 			p, ok := cursor()
 			if !ok || !visibleAt(w.window, p) || call("ScreenToClient", w.window, uintptr(unsafe.Pointer(&p))) == 0 {
@@ -196,6 +201,10 @@ func (w *walker) tick(ms int) {
 	if w.status.Loading {
 		return
 	}
+	if w.align.active {
+		w.alignStep()
+		return
+	}
 	previous := w.replay.cycles
 	done, reason := w.replay.advance(*t, ms, w.opts.Repeat, w.apply)
 	w.status.Count = w.replay.index
@@ -210,6 +219,8 @@ func (w *walker) tick(ms int) {
 		w.beginCargo(time.Now())
 	} else if done {
 		w.stop("Воспроизведение завершено", "", true)
+	} else if previous != w.replay.cycles {
+		w.resetAngle()
 	}
 }
 func (w *walker) loop(run chan struct{}) {
@@ -296,9 +307,18 @@ func (w *walker) toggle(key, raw string) string {
 			return "Имя занято или сохранено 20 маршрутов"
 		}
 		selected = walkTape{Name: o.Name, Width: width, Height: height}
+		if o.Camera {
+			selected.View = captureAngle(h)
+			if _, _, ok := cameraOffset(selected.View, selected.View); !ok {
+				return "Для фиксации выберите более различимый фон"
+			}
+		}
 	} else if o.Mode == "play" {
 		if selected.Name == "" {
 			return "Сначала запишите маршрут"
+		}
+		if o.Camera && len(selected.View) == 0 {
+			return "Маршрут записан без ракурса"
 		}
 		if width != selected.Width || height != selected.Height {
 			return "Верните размер окна при записи"
@@ -320,6 +340,9 @@ func (w *walker) toggle(key, raw string) string {
 	w.window, w.opts, w.tape, w.start = h, o, selected, time.Now()
 	w.status = walkStatus{Running: true, Stage: stage}
 	w.replay = walkReplay{}
+	if o.Mode == "play" {
+		w.resetAngle()
+	}
 	w.run = make(chan struct{})
 	go w.loop(w.run)
 	return ""

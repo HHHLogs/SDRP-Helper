@@ -13,7 +13,13 @@ func TestRouteAfterCargo(t *testing.T) {
 		q := &vehicleRun{checked: compartments{true, true, true, true, true, true}, full: compartments{true, true, false, true, true, true}}
 		w.cargo.phase = "load"
 		w.cargo.queue = q
-		w.cargoResult(observation{Error: q.missing()})
+		if i == 0 {
+			q.checked = compartments{}
+			q.depleted = "Коробки закончились · отсек 3"
+			w.cargoResult(observation{Error: "Коробки закончились · отсек 3"})
+		} else {
+			w.cargoResult(observation{Error: q.missing()})
+		}
 		if i == 2 {
 			if w.status.Running || w.status.Success || w.status.Error != q.missing() {
 				t.Fatal("repeat limit", w.status)

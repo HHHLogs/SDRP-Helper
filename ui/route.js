@@ -21,6 +21,7 @@ function routeOptions(raw = {}) {
     Repeat: raw.Repeat || 5,
     AutoLoad: raw.AutoLoad ?? true,
     Clicks: !!raw.Clicks,
+    Camera: !!raw.Camera,
     Limit: raw.Limit || 300,
   };
 }
@@ -169,9 +170,10 @@ function mountRoute() {
  <div id="routeLoops">${num("Repeat", "Повторений", 1, 50)}</div>${num("Limit", "Лимит, с", 10, 3600)}
  <label>Запись и повтор ЛКМ <input type="checkbox" class="switch" name="Clicks" ${r.Clicks ? "checked" : ""} style="width:43px"></label>
  <label>Загрузка после пути · ${esc(p.cargo.bind)} <input type="checkbox" class="switch" name="AutoLoad" ${r.AutoLoad ? "checked" : ""} style="width:43px"></label>
+ <label>Фиксация ракурса <input type="checkbox" class="switch" name="Camera" ${r.Camera ? "checked" : ""} style="width:43px"></label>
  <button id="routeDelete">Удалить запись</button>
  </fieldset><p id="routeHint"></p>
- <small>WASD · Shift · пробел · E/F · ←/→. Сохраняйте ракурс. ПКМ, Esc и потеря фокуса отменяют маршрут. Включайте только с разрешения игры.</small>
+ <small>WASD · Shift · пробел · E/F · ←/→. С фиксацией не поворачивайте камеру. Перед повтором встаньте там же и направьте камеру примерно как при записи. ПКМ, Esc и потеря фокуса отменяют маршрут. Включайте только с разрешения игры.</small>
  </div></div></div></article>`,
   );
   const el = $("route");

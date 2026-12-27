@@ -178,7 +178,7 @@ func trunkTick(key string, delay int, start bool) observation {
 	return r
 }
 func newTrunk(delay int) *vehicleRun {
-	return &vehicleRun{verify: true, resume: progress.full != (compartments{}), full: progress.full, loading: loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}}
+	return &vehicleRun{verify: true, resume: progress.resume != 0 || progress.full != (compartments{}), preferred: progress.resume, full: progress.full, loading: loading{delay: time.Duration(max(50, min(delay, 5000))) * time.Millisecond}}
 }
 
 func trunkFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observation {
@@ -190,7 +190,7 @@ func loadFrame(q *vehicleRun, h uintptr, f frame, rect [4]int32, refresh func() 
 	}
 	menu, state := locate(f, "cargo")
 	d := q.frame(menu, state, time.Now())
-	if err := progress.save(q.full); err != nil {
+	if err := progress.store(q.full, q.preferred); err != nil {
 		return observation{Error: "Не удалось сохранить отсеки"}
 	}
 	if d.failed {

@@ -48,8 +48,16 @@ func TestVehicleAudit(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		r.advance(layout{}, v, now)
 	}
+	if r.auditing || r.depleted == "" || r.pending != 0 {
+		t.Fatal("empty bag must not start audit")
+	}
+	r = vehicleRun{verify: true, full: compartments{true, true, true, true, true, false}}
+	r.open(6, now)
+	for i := 0; i < 3; i++ {
+		r.advance(layout{}, trunkView{cells: [7]cell{packed}}, now)
+	}
 	if !r.auditing {
-		t.Fatal("audit not started")
+		t.Fatal("full car must start audit")
 	}
 	for n := 1; n <= 6; n++ {
 		l, _ := vehicleRef(t, n)

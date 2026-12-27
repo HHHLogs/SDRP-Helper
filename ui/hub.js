@@ -28,6 +28,7 @@ const elapsed = (ms) =>
 const tabs = {
   profile: "Профиль",
   homes: "Недвижимость",
+  widgets: "Виджеты",
   season: "Награды",
   monitor: "Монитор",
   bot: "Telegram",
@@ -121,7 +122,7 @@ function panel(tab) {
     b.onclick = () => panel(b.dataset.tab);
   if (!h.open) h.showModal();
   const c = $("content");
-  ({ profile, homes, season, monitor, bot, dev })[tab](c);
+  ({ profile, homes, widgets, season, monitor, bot, dev })[tab](c);
 }
 function profile(c) {
   const v = p.player;
@@ -243,6 +244,7 @@ function drawHomes() {
 }
 function rewardTime(i) {
   const start = new Date(p.event.start);
+  start.setHours(3, 0, 0, 0);
   start.setDate(start.getDate() + i);
   return start.getTime();
 }
@@ -253,16 +255,16 @@ function season(c) {
     ? [["Standard", ev.days], ...(ev.premium ? [["Premium", ev.premium]] : [])]
     : [];
   c.innerHTML = `<h2>${esc(ev?.name || "Зимние награды")}</h2>
- <p>Шкала времени локальная. После получения в игре отметьте награду в нужном ряду. Метка у ёлки служит подсказкой.</p>
+ <p>Новый день в 03:00 по времени Windows. После получения в игре отметьте награду в нужном ряду. Метка у ёлки служит подсказкой.</p>
  <p id="passState"></p>
  ${
    ev
-     ? `<div id="calendar"></div><label class="option"><input type="checkbox" id="remind" ${ev.notify ? "checked" : ""}>Сообщать о доступности</label>
+     ? `<div id="calendar"></div><label class="option"><input type="checkbox" id="remind" ${ev.notify ? "checked" : ""}>Каждый час до получения · сброс в 03:00</label>
  ${ev.premium ? "" : '<button id="premium">Добавить Premium Pass</button>'}
  <details><summary>Получено</summary>${tracks.flatMap(([name, days]) => days.map((x, i) => (x ? `<p>${name} · День ${i + 1} · ${new Date(x).toLocaleString("ru")}</p>` : ""))).join("") || "Пока нет отметок"}</details>`
      : ""
  }
- <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="45" required></label><label class="option"><input type="checkbox" name="premium">Есть Premium Pass</label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
+ <details ${ev ? "" : "open"}><summary>Настроить событие</summary><form id="newSeason" class="formgrid"><label>Название<input name="name" value="Зимние награды" maxlength="45" required></label><label>Первый день · сброс в 03:00<input type="datetime-local" name="start" required></label><label>Дней<input type="number" name="count" min="1" max="90" value="45" required></label><label class="option"><input type="checkbox" name="premium">Есть Premium Pass</label><button>${ev ? "Заменить календарь и историю" : "Создать календарь"}</button></form></details>`;
   showPass();
   rewardSettings(c);
   $("newSeason").onsubmit = (e) => {
@@ -270,10 +272,10 @@ function season(c) {
     const o = Object.fromEntries(new FormData(e.target));
     p.event = {
       name: o.name,
-      start: o.start,
+      start: o.start.slice(0, 10) + "T03:00",
       days: Array(+o.count).fill(null),
       premium: o.premium ? Array(+o.count).fill(null) : null,
-      notify: false,
+      notify: true,
     };
     save();
     season(c);
@@ -346,23 +348,30 @@ function scheduleRewards() {
   if (seasonJob) clock.clear(seasonJob);
   const ev = p.event;
   if (!ev?.notify) return;
-  let next = Infinity;
-  ev.days.forEach((x, i) => {
-    if (x && (!ev.premium || ev.premium[i])) return;
-    const wait = rewardTime(i) - Date.now();
+  const now = Date.now();
+  if (now >= rewardTime(ev.days.length)) return;
+  const day = ev.days.findIndex(
+    (_, i) => rewardTime(i) <= now && now < rewardTime(i + 1),
+  );
+  let next = rewardTime(day + 1);
+  if (day >= 0 && (!ev.days[day] || (ev.premium && !ev.premium[day]))) {
     if (
-      wait <= 0 &&
-      i > (ev.last ?? -1) &&
-      (i + 1 === ev.days.length || rewardTime(i + 1) > Date.now())
+      ev.last !== day ||
+      !ev.alertAt ||
+      now - ev.alertAt >= 3600000 ||
+      ev.alertAt > now
     ) {
-      ev.last = i;
+      ev.last = day;
+      ev.alertAt = now;
       save();
-      hud("reward", "Доступна награда · день " + (i + 1), "Completed");
+      hud("reward", "Заберите награду · день " + (day + 1), "Waiting");
     }
-    if (wait > 0) next = Math.min(wait, next);
-  });
-  if (isFinite(next))
-    seasonJob = clock.set(Math.min(60000, next), scheduleRewards);
+    next = Math.min(next, ev.alertAt + 3600000);
+  }
+  seasonJob = clock.set(
+    Math.max(1, Math.min(60000, next - now)),
+    scheduleRewards,
+  );
 }
 function check(k, text) {
   return `<label class="option"><input type="checkbox" data-pref="${k}" class="switch" ${p.system[k] ? "checked" : ""}>${text}</label>`;
@@ -421,16 +430,6 @@ async function startServices() {
     if (s.houses) await refreshHomes();
     if (generation !== startServices.generation) return;
     showPass();
-    if (
-      s.monitor &&
-      p.event?.notify &&
-      latest.Menu === "Метка у ёлки" &&
-      Date.now() - (p.event.alertAt || 0) > 3600000
-    ) {
-      p.event.alertAt = Date.now();
-      save();
-      hud("reward", "Метка у ёлки · проверьте пропуск", "Waiting");
-    }
     if (
       (s.monitor || s.telegram) &&
       prev &&
@@ -660,4 +659,128 @@ function fleet() {
     draw();
   };
   draw();
+}
+
+const ownedTypes = ["Пентхаус", "Дом", "Квартира"];
+const widgetLabels = {
+  fps: "FPS",
+  ping: "Пинг",
+  session: "Время сессии",
+  owned: "Имущество",
+};
+function ownedNames() {
+  return (
+    ownedTypes.filter((_, i) => p.widgets.mask & (1 << i)).join(" · ") ||
+    "Нет отметок"
+  );
+}
+window.toggleOwned = (i) => {
+  if (!Number.isInteger(i) || i < 0 || i > 2) return;
+  p.widgets.mask ^= 1 << i;
+  p.widgets.owned = true;
+  save();
+  runWidgets();
+  if (currentTab === "widgets") widgets($("content"));
+};
+function widgets(c) {
+  c.innerHTML = `<h2>Виджеты в игре</h2><p>Две панели над активным окном Roblox. Включите нужные показатели отдельно.</p>
+ <div class="widget-options">${Object.entries(widgetLabels)
+   .map(
+     ([k, v]) =>
+       `<label class="option"><input class="switch" data-widget="${k}" type="checkbox" ${p.widgets[k] ? "checked" : ""}>${v}</label>`,
+   )
+   .join("")}</div>
+ <div class="line"><strong>${ownedNames()}</strong><button id="addOwned" class="accent" aria-label="Изменить имущество">+</button></div>
+ <div id="ownedList" hidden><div class="buttons">${ownedTypes.map((v, i) => `<button data-owned="${i}" aria-pressed="${!!(p.widgets.mask & (1 << i))}">${p.widgets.mask & (1 << i) ? "✓ " : "+ "}${v}</button>`).join("")}</div></div>
+ <p>Отметьте купленное жильё здесь или кнопкой + в игре. Повторный выбор снимает отметку.</p>
+ <small>Откройте статистику Roblox слева. Helper читает Render и Ping через распознавание текста Windows. Если виден только RTT, он подписан отдельно. Прочерк означает, что данных нет.</small>`;
+  $("addOwned").onclick = () => {
+    $("ownedList").hidden = !$("ownedList").hidden;
+  };
+  for (const b of c.querySelectorAll("[data-owned]"))
+    b.onclick = () => {
+      window.toggleOwned(+b.dataset.owned);
+      $("ownedList").hidden = false;
+    };
+  for (const b of c.querySelectorAll("[data-widget]"))
+    b.onchange = () => {
+      p.widgets[b.dataset.widget] = b.checked;
+      save();
+      runWidgets();
+    };
+}
+function widgetImage(text, width = 312) {
+  if (!text) return "";
+  const c = document.createElement("canvas");
+  const plus = width === 32;
+  c.width = width;
+  c.height = plus ? 32 : 44;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = plus ? "#e52a40" : "#121217";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, c.width, c.height, 10);
+  ctx.fill();
+  if (!plus) {
+    ctx.fillStyle = "#ff334b";
+    ctx.fillRect(9, 13, 3, 18);
+  }
+  ctx.fillStyle = "white";
+  ctx.font = plus ? "22px Segoe UI" : "600 14px Segoe UI";
+  ctx.textAlign = plus ? "center" : "left";
+  ctx.fillText(text, plus ? 16 : 22, plus ? 23 : 27, plus ? 30 : width - 32);
+  return c.toDataURL().split(",")[1];
+}
+function widgetText(w, m, s) {
+  return [
+    w.fps && "FPS  " + (m.FPS || "—"),
+    w.ping &&
+      (m.Ping
+        ? "Пинг  " + m.Ping + " мс"
+        : m.RTT
+          ? "RTT  " + m.RTT + " мс"
+          : "Пинг  —"),
+    w.session && "Сессия  " + elapsed(s.Seconds * 1000),
+  ]
+    .filter(Boolean)
+    .join("    ·    ");
+}
+let widgetJob,
+  widgetGeneration = 0;
+function runWidgets() {
+  if (!window.sdWidgets) return;
+  const gen = ++widgetGeneration;
+  if (widgetJob) clock.clear(widgetJob);
+  const w = p.widgets;
+  const hide = () => sdWidgets("", "", "", 0);
+  if (!Object.keys(widgetLabels).some((k) => w[k])) return hide();
+  let last = "";
+  async function poll() {
+    try {
+      const s = await sdSession();
+      if (gen !== widgetGeneration) return;
+      const m = s.Active && (w.fps || w.ping) ? await sdMeter() : {};
+      if (gen !== widgetGeneration) return;
+      const line = widgetText(w, m, s);
+      const key = JSON.stringify([s.Active, s.Window, line, w.mask]);
+      if (last !== key) {
+        if (s.Active)
+          await sdWidgets(
+            widgetImage(line, 388),
+            w.owned ? widgetImage(ownedNames()) : "",
+            w.owned ? widgetImage("+", 32) : "",
+            w.mask,
+          );
+        else await hide();
+        last = key;
+      }
+    } catch {
+      if (gen === widgetGeneration) {
+        last = "";
+        await hide();
+      }
+    } finally {
+      if (gen === widgetGeneration) widgetJob = clock.set(1000, poll);
+    }
+  }
+  poll();
 }

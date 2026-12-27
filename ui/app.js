@@ -777,6 +777,7 @@ async function init() {
   p.properties.forEach((x) => (x.state = 0));
   launchHub();
   scheduleRewards();
+  runWidgets();
   startServices();
   sync();
   window.dispatchEvent(new Event("sd-ready"));

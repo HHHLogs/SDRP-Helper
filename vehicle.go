@@ -12,6 +12,8 @@ var capacities = [...]int{7, 1, 1, 3, 1, 1}
 
 // Recheck the starting panel, then route only to unconfirmed dots.
 type vehicleRun struct {
+	preferred                           int
+	depleted                            string
 	verify, auditing, auditFull, resume bool
 	checked                             compartments
 	loading
@@ -76,7 +78,11 @@ func (r *vehicleRun) frame(l layout, state string, now time.Time) decision {
 	if r.current == 0 {
 		r.open(n, now)
 		if r.resume {
-			if next := r.full.next(6); next != 0 && next != n {
+			next := r.full.next(6)
+			if r.preferred != 0 {
+				next = r.preferred
+			}
+			if next != 0 && next != n {
 				return r.route(l, next, now)
 			}
 		}
@@ -180,9 +186,10 @@ func (r *vehicleRun) advance(l layout, v trunkView, now time.Time) decision {
 	}
 	d := r.step(v, now)
 	if r.verify && (d.failed && d.status == "Коробки закончились") {
-		r.auditing = true
-		r.open(r.current, now)
-		return decision{status: "Коробки закончились · проверка"}
+		r.depleted = fmt.Sprintf("Коробки закончились · отсек %d", r.current)
+		r.preferred = r.current
+		r.full[r.current-1] = false
+		return fail(r.depleted)
 	}
 	if !d.done {
 		r.confirmations = 0
@@ -197,6 +204,9 @@ func (r *vehicleRun) advance(l layout, v trunkView, now time.Time) decision {
 		}
 	}
 	r.full[r.current-1] = true
+	if r.preferred == r.current {
+		r.preferred = 0
+	}
 	if next := r.full.next(r.current); next != 0 {
 		return r.route(l, next, now)
 	}

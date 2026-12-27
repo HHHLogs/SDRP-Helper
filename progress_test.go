@@ -140,3 +140,33 @@ func TestVehicleBagRecovery(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestVehicleDepletionResume(t *testing.T) {
+	now := time.Now()
+	r := vehicleRun{verify: true}
+	r.open(4, now)
+	r.stage = "bag"
+	r.slot = 1
+	r.filled = 1
+	r.since = now
+	v := trunkView{selected: 2, backpack: true, cells: [7]cell{packed, vacant, vacant}}
+	var d decision
+	for i := 0; i < 4; i++ {
+		d = r.advance(layout{}, v, now)
+	}
+	if !d.failed || r.pending != 0 || r.auditing || r.preferred != 4 || r.depleted == "" || r.full[3] || d.click.X != 0 {
+		t.Fatal(r, d)
+	}
+	path := filepath.Join(t.TempDir(), "progress.json")
+	p := loadProgress(path)
+	if err := p.store(r.full, r.preferred); err != nil {
+		t.Fatal(err)
+	}
+	saved := loadProgress(path)
+	next := vehicleRun{resume: true, preferred: saved.resume, full: saved.full}
+	l, state := vehicleRef(t, 1)
+	next.frame(l, state, now)
+	if next.pending != 4 {
+		t.Fatal(next.pending)
+	}
+}

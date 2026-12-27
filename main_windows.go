@@ -221,6 +221,8 @@ func run(setup func()) {
 	view.Bind("sdTimer", timer)
 	view.Bind("sdKeys", keys)
 	view.Bind("sdHud", display)
+	view.Bind("sdMeter", meter)
+	view.Bind("sdWidgets", showWidgets)
 	view.Bind("sdProperty", func(data string) { propertyHUD.paint(data, 0, 92, 24) })
 	bindLive(dir)
 	defer bindRoute(dir)()
@@ -251,4 +253,5 @@ func run(setup func()) {
 	}
 	notices.clear()
 	propertyHUD.clear()
+	showWidgets("", "", "", 0)
 }
