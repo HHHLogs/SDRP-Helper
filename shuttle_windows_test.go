@@ -72,12 +72,16 @@ func TestRouteShuttleInput(t *testing.T) {
 	call("SetForegroundWindow", h)
 	call("UpdateWindow", h)
 	probePump(h)
-	w := walker{window: h, opts: walkOptions{Mode: "shuttle", Pause: 500}, status: walkStatus{Running: true}}
+	w := walker{window: h, opts: walkOptions{Mode: "shuttle", Pause: 500, BoxHold: 500, CarHold: 120}, status: walkStatus{Running: true}}
 	defer w.stop("", "", false)
 	for i := 0; i < 7; i++ {
+		time.Sleep(time.Until(w.shuttle.next))
+		probePump(h)
+		hold := w.opts.BoxHold
 		vk := uintptr('E')
 		if i == 6 {
 			vk = 'F'
+			hold = w.opts.CarHold
 		}
 		near := sight{x: 160, y: 80, near: true, score: 1}
 		w.shuttle.decide(near)
@@ -85,11 +89,16 @@ func TestRouteShuttleInput(t *testing.T) {
 		if err := w.apply(walkStep{Mask: m.key}); err != "" {
 			t.Fatal(err)
 		}
+		w.shuttle.next = time.Now().Add(time.Duration(hold) * time.Millisecond)
 		time.Sleep(60 * time.Millisecond)
+		if err := w.shuttleTick(time.Now()); err != "" {
+			t.Fatal(err)
+		}
 		if !walkDown(vk) {
 			t.Fatalf("missing press %d", i)
 		}
-		if err := w.shuttleTick(time.Now().Add(time.Second)); err != "" {
+		time.Sleep(time.Until(w.shuttle.next))
+		if err := w.shuttleTick(time.Now()); err != "" {
 			t.Fatal(err)
 		}
 		time.Sleep(50 * time.Millisecond)
