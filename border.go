@@ -36,7 +36,7 @@ func (f frame) findOffer() (layout, string) {
 	return layout{}, ""
 }
 func (l layout) controls() bool {
-	if !l.check(282, 354, red) || !l.check(382, 376, red) || !l.check(80, 378, dark) || !l.check(216, 380, dark) {
+	if (!l.check(282, 354, red) && l.count(296, 355, 9, 22, 2, red) < 22) || !l.check(382, 376, red) || !l.check(80, 378, dark) || !l.check(216, 380, dark) {
 		return false
 	}
 	return l.count(302, 349, 82, 35, 2, white) >= 16 && l.signsAndAmount()
@@ -119,4 +119,56 @@ func (l layout) approved() bool {
 		total += hits
 	}
 	return columns >= 42 && total >= 320
+}
+
+// The licence is animated independently. Measure the distance between the
+// minus and plus glyphs to recover the exact scale of the stationary row.
+func (l layout) alignOffer() (layout, bool) {
+	if l.s <= 0 {
+		return layout{}, false
+	}
+	sign := func(x int) (int, int, bool) {
+		c := l.atXY(x, 367)
+		radius := int(20 * l.s)
+		whiteAt := func(a, b int) bool {
+			r, g, bv := l.color(a, b)
+			return min(r, g, bv) > 160 && max(r, g, bv)-min(r, g, bv) < 45
+		}
+		width, cx, cy := 0, 0, 0
+		for y := c.Y - radius*2/3; y <= c.Y+radius*2/3; y++ {
+			run := 0
+			for i := c.X - 2*radius; i <= c.X+2*radius; i++ {
+				if whiteAt(i, y) {
+					run++
+					continue
+				}
+				if run > width && float64(run) <= 17*l.s && float64(run) >= 5*l.s {
+					mid := i - run/2
+					if (x == 64 && !whiteAt(mid, y-int(4*l.s)) && !whiteAt(mid, y+int(4*l.s)) || x == 232 && whiteAt(mid, y+int(3*l.s))) && !whiteAt(mid, y-int(9*l.s)) && !whiteAt(mid, y+int(9*l.s)) {
+						width, cx, cy = run, mid, y
+					}
+				}
+				run = 0
+			}
+		}
+		if width == 0 {
+			return 0, 0, false
+		}
+		top, bottom := cy, cy
+		for top > cy-radius && whiteAt(cx, top-1) {
+			top--
+		}
+		for bottom < cy+radius && whiteAt(cx, bottom+1) {
+			bottom++
+		}
+		return cx, (top + bottom) / 2, true
+	}
+	a, y, ok := sign(64)
+	b, z, ok2 := sign(232)
+	s := float64(b-a) / 168
+	if !ok || !ok2 || abs(y-z) > int(5*l.s) || s < l.s*.8 || s > l.s*1.2 {
+		return layout{}, false
+	}
+	row := layout{l.frame, float64(a) - 64*s, float64(y+z)/2 - 367*s, s}
+	return row, row.controls() || row.grayRaise()
 }

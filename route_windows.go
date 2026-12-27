@@ -35,6 +35,7 @@ func walkKeyboard(v uintptr, down bool) (winInput, bool) {
 }
 
 type walker struct {
+	pathRun commute
 	shuttle shuttleRun
 	draft   walkTape
 	align   alignment
@@ -148,7 +149,9 @@ func (w *walker) stop(stage, reason string, success bool) {
 		success = false
 		w.apply(walkStep{})
 	}
-	w.status.Target = ""
+	if w.opts.Mode != "shuttle" {
+		w.status.Target = ""
+	}
 	w.status.Running = false
 	w.status.Loading = false
 	w.cargo = routeCargo{}
@@ -160,11 +163,15 @@ func (w *walker) stop(stage, reason string, success bool) {
 func (w *walker) tick(ms int) {
 	t := &w.tape
 	a, b := walkSize(w.window)
-	if !w.foreground() || a != t.Width || b != t.Height {
-		w.stop("Стоп", "Фокус или размер окна изменился", false)
+	if !w.foreground() {
+		w.stop("Стоп", "Roblox потерял фокус", false)
 		return
 	}
-	if walkDown(13) || walkDown(191) || walkDown(27) || (walkDown(2) && !w.align.drag) {
+	if a != t.Width || b != t.Height {
+		w.stop("Стоп", "Изменился размер окна Roblox", false)
+		return
+	}
+	if walkDown(13) || walkDown(191) || walkDown(27) || (walkDown(2) && !w.align.drag && !(w.opts.Mode == "shuttle" && w.opts.Inspect != "")) {
 		w.stop("Стоп", "Чат, меню или поворот мышью", false)
 		return
 	}
@@ -296,7 +303,13 @@ func (w *walker) toggle(key, raw string) string {
 		return ""
 	}
 	h := armed.window
-	if !w.enabled || armed.key != key || time.Now().After(armed.until) || !walkPlayer(h) || call("GetForegroundWindow") != h {
+	if !w.enabled {
+		return "Включите Auto Route"
+	}
+	if armed.key != key || time.Now().After(armed.until) {
+		return "Повторите бинд в Roblox"
+	}
+	if !walkPlayer(h) || call("GetForegroundWindow") != h {
 		return "Нажмите бинд в окне Roblox"
 	}
 	armed.window = 0
@@ -439,6 +452,7 @@ func bindRoute(dir string) func() {
 			w.status.Success = false
 		}
 		w.drawGoal()
+		w.drawPath()
 		s := w.status
 		s.Draft = w.draft.Name
 		for _, t := range w.tapes {
@@ -446,5 +460,5 @@ func bindRoute(dir string) func() {
 		}
 		return s
 	})
-	return func() { w.Lock(); defer w.Unlock(); w.stop("Выход", "", false); goalHUD.clear() }
+	return func() { w.Lock(); defer w.Unlock(); w.stop("Выход", "", false); goalHUD.clear(); pathHUD.clear() }
 }

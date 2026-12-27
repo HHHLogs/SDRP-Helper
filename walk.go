@@ -27,6 +27,7 @@ type walkTape struct {
 	Steps         []walkStep
 }
 type walkOptions struct {
+	Follow           bool
 	Inspect          string
 	Confirm          bool
 	Pause            int
@@ -44,6 +45,7 @@ type walkSummary struct {
 	Clicks, Camera  bool
 }
 type walkStatus struct {
+	Frames, Matches, LastMatch               int
 	Target                                   string
 	Draft                                    string
 	Loading, Saved                           bool

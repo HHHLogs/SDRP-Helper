@@ -12,6 +12,8 @@ type routeCargo struct {
 	until       time.Time
 	phase       string
 	stable      int
+	sawMenu     bool
+	retryFrames int
 	closeLayout layout
 }
 
@@ -56,6 +58,12 @@ func (w *walker) cargoTick() {
 		switch c.phase {
 		case "wait":
 			if w.opts.Mode == "shuttle" {
+				if state != "" {
+					w.pathRun.commit()
+				}
+				if w.retryCar(f, state, now) {
+					return observation{State: "Повторная проверка машины"}
+				}
 				if state == "Меню отсеков" {
 					c.stable--
 					if c.stable <= -3 {
@@ -142,6 +150,9 @@ func (w *walker) resumeWalk(now time.Time) {
 	w.replay.base = int(now.Sub(w.start).Milliseconds())
 	w.status.Loading = false
 	if w.opts.Mode == "shuttle" {
+		if w.opts.Follow {
+			w.pathRun.start(false)
+		}
 		w.shuttle = shuttleRun{samples: w.shuttle.samples}
 		w.shuttle.next = now.Add(400 * time.Millisecond)
 		w.cargo = routeCargo{}
@@ -152,4 +163,36 @@ func (w *walker) resumeWalk(now time.Time) {
 	w.resetAngle()
 	w.status.Count = 0
 	w.cargo = routeCargo{}
+}
+
+// Permit a single longer F only after two fresh views of the same nearby
+// vehicle. A menu that appeared even briefly suppresses retries.
+func (w *walker) retryCar(f frame, state string, now time.Time) bool {
+	c, n := &w.cargo, &w.shuttle
+	if state != "" {
+		c.sawMenu = true
+	}
+	if c.sawMenu || !n.car || n.retriedF || c.until.Sub(now) >= 5*time.Second || !n.hit.near {
+		return false
+	}
+	var hit sight
+	if n.hit.prompt {
+		hit = f.promptHit(true, n.samples["carPrompt"], nil)
+	} else {
+		hit = f.scene().locateGoal(n.samples["carNear"], n.samples["carFar"])
+	}
+	if !hit.near || !hit.prompt && abs(hit.x-planeW/2) > 12 || abs(hit.x-n.hit.x) > 6 || abs(hit.y-n.hit.y) > 6 {
+		c.retryFrames = 0
+		return false
+	}
+	c.retryFrames++
+	if c.retryFrames < 2 {
+		return false
+	}
+	n.retriedF = true
+	n.previous = sight{}
+	n.next = now
+	w.status.Loading = false
+	w.cargo = routeCargo{}
+	return true
 }

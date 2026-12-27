@@ -113,6 +113,8 @@ func (win *hudWindow) paint(data string, ms, opacity, y int) {
 	drawFrame := func(f float64) {
 		pos := point{18 - int32((1-f)*float64(w+18)), (int32(call("GetSystemMetrics", 1)) - h) * int32(max(0, min(y, 100))) / 100}
 		switch win {
+		case &pathHUD:
+			pos = pathOrigin
 		case &goalHUD:
 			pos = goalOrigin
 		case &statHUD:

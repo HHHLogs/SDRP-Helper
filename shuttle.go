@@ -57,6 +57,8 @@ func goalValid(m mark) bool {
 }
 
 type sight struct {
+	prompt                       bool
+	tracked, recovering          bool
 	x, y, scale                  int
 	score                        float64
 	near, closeSample, ambiguous bool
@@ -108,6 +110,10 @@ func (s *stencil) scoreAt(p *plane, at int) float64 {
 	return float64(225*e-s.sum*b) / math.Sqrt(float64(s.variance)*float64(variance))
 }
 func (p *plane) search(m mark, close bool) sight {
+	return p.searchArea(m, close, image.Rect(0, 0, planeW, planeH))
+}
+
+func (p *plane) searchArea(m mark, close bool, area image.Rectangle) sight {
 	var best, alt sight
 	if !goalValid(m) {
 		return best
@@ -116,11 +122,19 @@ func (p *plane) search(m mark, close bool) sight {
 	if close {
 		scales = []int{100, 85, 70, 55, 115}
 	}
+	if area.Dx() < planeW {
+		// More scale samples are affordable inside the tracked neighbourhood.
+		if close {
+			scales = []int{55, 65, 70, 78, 85, 92, 100, 108, 115, 125, 140}
+		} else {
+			scales = []int{90, 100, 108, 115, 125, 135, 145, 160, 175, 190, 205, 225, 245, 265}
+		}
+	}
 	for _, scale := range scales {
 		s := makeStencil(m, scale)
 		border := (7*scale + 99) / 100
-		for y := max(border, 12); y < planeH-max(border, 10); y++ {
-			for x := border; x < planeW-border; x++ {
+		for y := max(area.Min.Y, border, 12); y < min(area.Max.Y, planeH-max(border, 10)); y++ {
+			for x := max(area.Min.X, border); x < min(area.Max.X, planeW-border); x++ {
 				score := s.scoreAt(p, y*planeW+x)
 				if score < .71 {
 					continue
@@ -147,7 +161,11 @@ func (p *plane) search(m mark, close bool) sight {
 // Compare the same physical detail across scales. Never pick a winner
 // between equally plausible targets at different screen positions.
 func (p *plane) locateGoal(near, far mark) sight {
-	a, b := p.search(near, true), p.search(far, false)
+	return p.goalIn(near, far, image.Rect(0, 0, planeW, planeH))
+}
+
+func (p *plane) goalIn(near, far mark, area image.Rectangle) sight {
+	a, b := p.searchArea(near, true, area), p.searchArea(far, false, area)
 	if a.score == 0 && b.score == 0 {
 		return sight{ambiguous: a.ambiguous || b.ambiguous}
 	}
@@ -184,7 +202,67 @@ func (p *plane) changed(other *plane) bool {
 
 const maxScans = 16
 
+// Lock only after two consistent observations. Never hand off to a
+// distant lookalike while walking. Recovery frames cannot send input.
+type goalTrack struct {
+	model     *goalModel
+	bridges   int
+	anchor    sight
+	candidate sight
+	misses    int
+}
+
+func (t *goalTrack) find(p *plane, near, far mark) sight {
+	var hit sight
+	if t.anchor.score > 0 {
+		a := t.anchor
+		for _, radius := range []int{13, 32, 54} {
+			if radius == 54 && t.misses < 2 {
+				break
+			}
+			hit = p.goalIn(near, far, image.Rect(a.x-radius, a.y-radius, a.x+radius+1, a.y+radius+1))
+			if hit.ambiguous || hit.score > 0 {
+				break
+			}
+		}
+		if hit.score == 0 && t.bridges < 8 {
+			if recovered := t.model.recover(p, a); recovered.score > 0 {
+				hit = recovered
+				t.bridges++
+			}
+		}
+		if hit.score == 0 {
+			t.candidate = sight{}
+			t.misses++
+			if t.misses <= 4 {
+				return sight{ambiguous: hit.ambiguous, recovering: true}
+			}
+			// Drop the stale anchor, then require a new pair of detections.
+			*t = goalTrack{}
+			return sight{}
+		}
+	} else {
+		hit = p.locateGoal(near, far)
+	}
+	if hit.score == 0 {
+		t.candidate = sight{}
+		return hit
+	}
+	t.misses = 0
+	if c := t.candidate; c.score > 0 && abs(c.x-hit.x) <= 4 && abs(c.y-hit.y) <= 5 && c.near == hit.near {
+		t.anchor = hit
+		if !hit.tracked && !c.tracked && hit.score >= .79 {
+			t.model = trainGoal(p, hit)
+			t.bridges = 0
+		}
+	}
+	t.candidate = hit
+	return hit
+}
+
 type navigator struct {
+	track                                        goalTrack
+	uncertain                                    int
 	car                                          bool
 	scans, steps, turns, stuck, misses, unstable int
 	previous, beforeStep                         sight
@@ -230,9 +308,15 @@ func (n *navigator) plan(hit sight, now time.Time) motion {
 	if n.car {
 		name, where = "машину", "к машине"
 	}
-	if hit.ambiguous {
-		return motion{err: "Несколько совпадений · уточните образец"}
+	if hit.ambiguous || hit.recovering {
+		n.previous = sight{}
+		n.uncertain++
+		if n.uncertain <= 6 {
+			return motion{stage: "Уточняю положение цели"}
+		}
+		return motion{err: "Цель неотличима от соседних · выберите другую деталь"}
 	}
+	n.uncertain = 0
 	if hit.score == 0 {
 		n.previous = sight{}
 		n.misses++
@@ -250,7 +334,7 @@ func (n *navigator) plan(hit sight, now time.Time) motion {
 	}
 	prev := n.previous
 	n.previous = hit
-	if prev.score == 0 || abs(prev.x-hit.x) > 4 || abs(prev.y-hit.y) > 5 || prev.near != hit.near {
+	if prev.score == 0 || abs(prev.x-hit.x) > 4 || abs(prev.y-hit.y) > 5 || prev.near != hit.near || prev.prompt != hit.prompt {
 		n.unstable++
 		if n.unstable > 16 {
 			return motion{err: "Цель нестабильна · обновите образец"}
@@ -260,7 +344,8 @@ func (n *navigator) plan(hit sight, now time.Time) motion {
 	n.unstable, n.misses = 0, 0
 	n.searchStart = time.Time{}
 	dx := hit.x - planeW/2
-	if abs(dx) > 12 {
+	if !hit.prompt && abs(dx) > 12 {
+		n.track = goalTrack{}
 		n.turns++
 		if n.turns > 10 {
 			return motion{err: "Не удаётся повернуться к цели"}
@@ -297,7 +382,7 @@ func (n *navigator) plan(hit sight, now time.Time) motion {
 	n.beforeStep = hit
 	n.previous = sight{}
 	ms := 230
-	if hit.closeSample {
+	if hit.closeSample || hit.tracked {
 		ms = 110
 	}
 	return motion{key: forward, ms: ms, stage: "Иду " + where}

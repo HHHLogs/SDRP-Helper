@@ -554,6 +554,8 @@ async function run() {
     assert.equal(await page.evaluate(() => rc.Mode), "shuttle");
     assert.equal(await page.evaluate(() => rc.Repeat), 20);
     assert.equal(await page.evaluate(() => rc.BoxHold), 500);
+    assert.equal(await page.evaluate(() => rc.Follow), true);
+    assert.equal(await page.locator("[data-sample=carPrompt]").count(), 1);
     await page.evaluate(() => hot("F11"));
     assert.equal(await page.evaluate(() => lastRoute.Running), false);
     console.log("Shuttle mode, samples, settings, start and stop OK");

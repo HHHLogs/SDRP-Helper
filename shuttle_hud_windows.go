@@ -77,3 +77,56 @@ func (w *walker) drawGoal() {
 	goalOrigin = p
 	goalHUD.paint(data, 0, 100, 0)
 }
+
+var pathHUD hudWindow
+var pathOrigin point
+
+func (w *walker) drawPath() {
+	c := &w.pathRun
+	if !w.status.Running || !c.active || len(c.current) == 0 || !w.foreground() {
+		if pathHUD.release != nil {
+			pathHUD.clear()
+		}
+		return
+	}
+	defer physicalPixels()()
+	p := point{18, w.tape.Height/2 + 70}
+	if call("ClientToScreen", w.window, uintptr(unsafe.Pointer(&p))) == 0 {
+		pathHUD.clear()
+		return
+	}
+	pathOrigin = p
+	img := image.NewRGBA(image.Rect(0, 0, 244, 116))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{13, 14, 19, 196}), image.Point{}, draw.Src)
+	dot := func(p image.Point, r int, ink color.RGBA) {
+		for y := -r; y <= r; y++ {
+			for x := -r; x <= r; x++ {
+				if x*x+y*y <= r*r {
+					img.SetRGBA(p.X+x, p.Y+y, ink)
+				}
+			}
+		}
+	}
+	pts := c.points()
+	red := color.RGBA{255, 56, 79, 255}
+	green := color.RGBA{50, 241, 159, 255}
+	for i := 1; i < len(pts); i++ {
+		a, b := pts[i-1], pts[i]
+		delta := b.Sub(a)
+		count := max(1, abs(delta.X), abs(delta.Y))
+		ink := red
+		if i <= c.index {
+			ink = green
+		}
+		for k := 0; k <= count; k++ {
+			dot(a.Add(delta.Mul(k).Div(count)), 2, ink)
+		}
+	}
+	dot(pts[0], 5, green)
+	dot(pts[len(pts)-1], 6, red)
+	dot(pts[c.index], 4, color.RGBA{255, 255, 255, 255})
+	var buf bytes.Buffer
+	if png.Encode(&buf, img) == nil {
+		pathHUD.paint(base64.StdEncoding.EncodeToString(buf.Bytes()), 0, 100, 0)
+	}
+}

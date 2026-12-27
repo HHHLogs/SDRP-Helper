@@ -133,3 +133,27 @@ func TestRouteShuttleInput(t *testing.T) {
 		t.Fatal("missing handoff")
 	}
 }
+
+func TestRouteShuttleRetryF(t *testing.T) {
+	f := canvas()
+	paintGoal(f, 160, 80, 31)
+	car, _ := f.teachGoal(image.Pt(960, 480))
+	w := walker{opts: walkOptions{Mode: "shuttle"}}
+	w.shuttle.car = true
+	w.shuttle.samples = marks{"carNear": car}
+	w.shuttle.hit = f.scene().search(car, true)
+	start := time.Now()
+	now := start.Add(4 * time.Second)
+	w.beginCargo(start)
+	if w.retryCar(f, "Меню отсеков", now) || w.retryCar(f, "", now) || w.retryCar(f, "", now) {
+		t.Fatal("retry after menu")
+	}
+	w.beginCargo(start)
+	if w.retryCar(f, "", start) || w.retryCar(f, "", now) || w.retryCar(canvas(), "", now) || w.retryCar(f, "", now) || !w.retryCar(f, "", now) || w.status.Loading {
+		t.Fatal("retry confirmation")
+	}
+	w.beginCargo(start)
+	if w.retryCar(f, "", now) || w.retryCar(f, "", now) {
+		t.Fatal("second retry")
+	}
+}

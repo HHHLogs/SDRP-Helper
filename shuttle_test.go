@@ -112,6 +112,11 @@ func TestRouteShuttleFeedback(t *testing.T) {
 		t.Fatal("timeout")
 	}
 	n = navigator{}
+	for i := 0; i < 6; i++ {
+		if m := n.decide(sight{ambiguous: true}); m.key != 0 || m.err != "" {
+			t.Fatal("unsafe recovery", m)
+		}
+	}
 	if n.decide(sight{ambiguous: true}).err == "" {
 		t.Fatal("ambiguous")
 	}
@@ -144,5 +149,77 @@ func TestRouteShuttleSelectGoal(t *testing.T) {
 	paintGoal(f, 158, 66, 31)
 	if hit := f.scene().locateGoal(near, far); hit.near || hit.x != 158 || hit.score < .99 {
 		t.Fatal(hit)
+	}
+}
+
+func TestRouteShuttleContinuity(t *testing.T) {
+	f := canvas()
+	paintGoal(f, 160, 80, 43)
+	ref, _ := f.teachGoal(image.Pt(960, 480))
+	var n navigator
+	for i := 0; i < 2; i++ {
+		h := n.track.find(f.scene(), mark{}, ref)
+		if m := n.decide(h); m.err != "" || (i == 1 && m.key != forward) {
+			t.Fatal(i, m)
+		}
+	}
+	// New lookalike appears after W. Full-frame search sees a tie.
+	f = canvas()
+	paintGoal(f, 163, 84, 43)
+	paintGoal(f, 230, 80, 43)
+	if !f.scene().locateGoal(mark{}, ref).ambiguous {
+		t.Fatal("expected conflicting samples")
+	}
+	for i := 0; i < 2; i++ {
+		h := n.track.find(f.scene(), mark{}, ref)
+		if h.ambiguous || h.x != 163 || h.y != 84 {
+			t.Fatal(h)
+		}
+		if m := n.decide(h); m.err != "" || (i == 1 && m.key != forward) {
+			t.Fatal(m)
+		}
+	}
+	for i := 0; i < 3; i++ {
+		h := n.track.find(canvas().scene(), mark{}, ref)
+		if m := n.decide(h); m.err != "" || m.key != 0 {
+			t.Fatal("moved while occluded", m)
+		}
+	}
+	if h := n.track.find(f.scene(), mark{}, ref); h.x != 163 {
+		t.Fatal("lost anchor", h)
+	}
+}
+
+func TestRouteShuttleModel(t *testing.T) {
+	f := canvas()
+	paintGoal(f, 160, 80, 31)
+	ref, _ := f.teachGoal(image.Pt(960, 480))
+	// The first live patch differs slightly from the learned reference.
+	a := f.scene()
+	alter := func(p *plane, start, end int) {
+		for i := start; i < end; i++ {
+			j := (73+i/15)*planeW + 153 + i%15
+			p[j] = 255 - p[j]
+		}
+	}
+	alter(a, 0, 17)
+	var track goalTrack
+	for i := 0; i < 2; i++ {
+		track.find(a, mark{}, ref)
+	}
+	if track.model == nil {
+		t.Fatal("not trained")
+	}
+	b := *a
+	alter(&b, 17, 38)
+	if h := b.locateGoal(mark{}, ref); h.score != 0 {
+		t.Fatalf("fixture should lose original: %+v", h)
+	}
+	hit := track.find(&b, mark{}, ref)
+	if !hit.tracked || hit.near || hit.x != 160 {
+		t.Fatalf("context recovery: %+v", hit)
+	}
+	if h := track.model.recover(canvas().scene(), hit); h.score != 0 {
+		t.Fatal("blank patch")
 	}
 }

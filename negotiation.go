@@ -43,7 +43,7 @@ func (q *negotiation) step(amount int, readable bool, gray bool, now time.Time) 
 	}
 	q.stable++
 	if q.stable < 2 {
-		return "", "Проверяю сумму", false
+		return "", fmt.Sprintf("Сумма $%d · лимит $%d", amount, q.limit), false
 	}
 	send := func(action, phase, note string) (string, string, bool) {
 		q.phase = phase
@@ -68,6 +68,9 @@ func (q *negotiation) step(amount int, readable bool, gray bool, now time.Time) 
 	if q.phase == "increase" || q.phase == "decrease" {
 		if amount == q.last {
 			if elapsed > q.delay+2*time.Second {
+				if q.phase == "decrease" {
+					return "", fmt.Sprintf("Не удалось снизить $%d · лимит $%d", amount, q.limit), true
+				}
 				return "", "Сумма не изменилась", true
 			}
 			return "", "Жду изменения суммы", false
@@ -112,6 +115,13 @@ func (q *negotiation) inspect(f frame, now time.Time) (layout, string, string, b
 			}
 			return l, "", "Проверяю меню", false
 		}
+		if row, ok := l.alignOffer(); ok {
+			l = row
+			state = "Предложение суммы"
+			if l.grayRaise() {
+				state = "Raise"
+			}
+		}
 		if l.approved() {
 			return l, "", "APPROVED", true
 		}
@@ -120,6 +130,33 @@ func (q *negotiation) inspect(f frame, now time.Time) (layout, string, string, b
 	q.missing = 0
 	q.anchor = layout{x: l.x, y: l.y, s: l.s}
 	amount, ok := l.amount()
+	if !ok {
+		if row, found := l.alignOffer(); found {
+			l = row
+			amount, ok = l.amount()
+			gray = l.grayRaise()
+			q.anchor = layout{x: l.x, y: l.y, s: l.s}
+		}
+	}
 	op, note, stop := q.step(amount, ok, gray, now)
 	return l, op, note, stop
+}
+
+// Recheck the current frame after cursor movement, without advancing the
+// state machine or submitting a stale amount.
+func (q *negotiation) validateOffer(l layout, op string) string {
+	if l.approved() {
+		return "APPROVED"
+	}
+	if !l.controls() && !l.grayRaise() {
+		return "Кнопки КПП сместились"
+	}
+	value, ok := l.amount()
+	if !ok || value != q.last {
+		return "Сумма изменилась перед кликом"
+	}
+	if op == "offer" && (value <= 0 || value > q.limit || l.grayRaise()) {
+		return "Предложение недоступно"
+	}
+	return ""
 }

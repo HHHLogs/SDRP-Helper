@@ -119,7 +119,7 @@ func readClient(id string, previous uintptr, action string, handle func(uintptr,
 					return trunkFrame(h, f, rect, refresh)
 				}
 				if id == "negotiate" {
-					return borderFrame(h, f, rect)
+					return borderFrame(h, f, rect, refresh)
 				}
 				l, state := locate(f, id)
 				digits := ""

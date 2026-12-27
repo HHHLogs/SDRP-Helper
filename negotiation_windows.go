@@ -32,7 +32,7 @@ func borderTick(key string, delay, limit int, start bool) observation {
 	}
 	return r
 }
-func borderFrame(h uintptr, f frame, rect [4]int32) observation {
+func borderFrame(h uintptr, f frame, rect [4]int32, refresh func() bool) observation {
 	l, op, note, stop := deal.inspect(f, time.Now())
 	if stop {
 		if note == "APPROVED" {
@@ -45,7 +45,16 @@ func borderFrame(h uintptr, f frame, rect [4]int32) observation {
 		if !valid {
 			return observation{Error: "Кнопка не найдена"}
 		}
+		t.beforeClick = func() string {
+			if !refresh() {
+				return "Фокус Roblox потерян"
+			}
+			return deal.validateOffer(l, op)
+		}
 		if reason := checkedInput(h, rect, t); reason != "" {
+			if reason == "APPROVED" {
+				return observation{Done: true, State: reason}
+			}
 			return observation{Error: reason}
 		}
 	}

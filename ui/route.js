@@ -20,6 +20,7 @@ function routeOptions(raw = {}) {
         ? raw.Mode
         : "record",
     Inspect: ["box", "car"].includes(raw.Inspect) ? raw.Inspect : "",
+    Follow: raw.Follow ?? true,
     Confirm: !!raw.Confirm,
     Pause: raw.Pause || 500,
     BoxHold: raw.BoxHold || 500,
@@ -155,7 +156,20 @@ async function routeAction(action, key) {
   $("routeInput").textContent = s.Presses
     ? "Нажатий отправлено через Windows · " + s.Presses
     : "";
-  $("routeTarget").textContent = s.Target || "";
+  if (s.Frames) {
+    const stats =
+      "Цель в кадре " +
+      s.Matches +
+      " из " +
+      s.Frames +
+      (s.Matches ? " · последнее совпадение на " + s.LastMatch + " с" : "");
+    if (r.Inspect)
+      $("routeMeta").textContent =
+        elapsed((s.Seconds || 0) * 1000) + " · без ввода";
+    $("routeTarget").textContent = [s.Target, stats]
+      .filter(Boolean)
+      .join(" · ");
+  } else $("routeTarget").textContent = "";
   $("routeBar").style.width = (s.Percent || 0) + "%";
   $("routeSettings").disabled = !!s.Running;
   const routes = JSON.stringify(s.Routes || []);
@@ -262,7 +276,9 @@ function mountRoute() {
  <div id="shuttleSetup" hidden>
  <p>Нажмите кнопку, наведите мышь на заметную деталь в Roblox и подтвердите показанным биндом. Снимите каждую цель с другого конца пути и рядом, когда доступны E у ящика и F у машины.</p>
  <label>Действие<select name="Inspect" id="inspectGoal"><option value="">Полный цикл</option><option value="box" ${r.Inspect === "box" ? "selected" : ""}>Проверить ящик</option><option value="car" ${r.Inspect === "car" ? "selected" : ""}>Проверить машину</option></select></label>
- <small>Проверка только подсвечивает цель. Жёлтая рамка — цель найдена, зелёная — вблизи. Полоска показывает сходство с образцом.</small>
+ <small>В проверке идите сами и поворачивайте камеру. F11 запускает и останавливает проверку в Roblox. Для автоматического движения выберите «Полный цикл». Жёлтая рамка — цель найдена, зелёная — вблизи. Полоска показывает сходство с образцом.</small>
+ <label class="option">По маршруту<input type="checkbox" name="Follow" class="switch" style="width:43px" ${r.Follow ? "checked" : ""}></label>
+ <small>Первый проход запоминает оба направления. Схема слева показывает путь по движениям. Повтор идёт без поиска между точками до остановки F11. Подсказки можно запомнить, наведя курсор на букву E или F.</small>
  <div class="shuttleCards">
  ${[
    ["box", "Ящик", "cargo", "E"],
@@ -270,9 +286,9 @@ function mountRoute() {
  ]
    .map(([id, title, icon, action], i) => {
      const k = i ? "Car" : "Box";
-     return `<section><b>${svg(icon)} 0${i + 1}　${title}</b><div class="buttons">${sampleButton(id + "Far", "Издалека")}${sampleButton(id + "Near", "Вблизи")}</div>
+     return `<section><b>${svg(icon)} 0${i + 1}　${title}</b><div class="buttons">${sampleButton(id + "Far", "Издалека")}${sampleButton(id + "Near", "Вблизи")}${sampleButton(id + "Prompt", "Подсказка " + action)}</div>
  ${num(k + "Hold", "Удержание " + action + ", мс", 60, 5000)}
- ${i ? "<small>Один раз F, затем загрузка F8</small>" : num("Pause", "Пауза между 6 нажатиями, мс", 100, 10000)}</section>`;
+ ${i ? "<small>Автоматически F, затем загрузка F8</small>" : num("Pause", "Пауза между 6 нажатиями, мс", 100, 10000)}</section>`;
    })
    .join("")}
  </div>
