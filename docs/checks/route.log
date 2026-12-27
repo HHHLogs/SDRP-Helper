@@ -5,7 +5,7 @@
 === RUN   TestRouteWalkFinalPause
 --- PASS: TestRouteWalkFinalPause (0.00s)
 PASS
-ok  	sdrp	0.013s
+ok  	sdrp	0.011s
 RouteCore	ok	OK	14	5	130
 RouteCore	partial	OK	14	1	190
 RouteCore	full	OK	14	0	200
