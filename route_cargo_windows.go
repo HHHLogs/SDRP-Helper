@@ -58,9 +58,7 @@ func (w *walker) cargoTick() {
 		switch c.phase {
 		case "wait":
 			if w.opts.Mode == "shuttle" {
-				if state != "" {
-					w.pathRun.commit()
-				}
+
 				if w.retryCar(f, state, now) {
 					return observation{State: "Повторная проверка машины"}
 				}
@@ -150,10 +148,9 @@ func (w *walker) resumeWalk(now time.Time) {
 	w.replay.base = int(now.Sub(w.start).Milliseconds())
 	w.status.Loading = false
 	if w.opts.Mode == "shuttle" {
-		if w.opts.Follow {
-			w.pathRun.start(false)
-		}
-		w.shuttle = shuttleRun{samples: w.shuttle.samples}
+		w.pathRun = commute{}
+		w.align = alignment{}
+		w.shuttle = shuttleRun{samples: w.shuttle.samples, turnAround: true}
 		w.shuttle.next = now.Add(400 * time.Millisecond)
 		w.cargo = routeCargo{}
 		w.status.Stage = "Снова к ящику"

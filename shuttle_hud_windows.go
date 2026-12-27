@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"time"
 	"unsafe"
 )
 
@@ -58,7 +59,7 @@ func goalImage(w, h, score int, near bool) string {
 }
 func (w *walker) drawGoal() {
 	hit := w.shuttle.hit
-	if w.opts.Mode != "shuttle" || !w.status.Running || w.status.Loading || hit.score == 0 || !w.foreground() {
+	if w.pathRun.phase == walking || w.opts.Mode != "shuttle" || !w.status.Running || w.status.Loading || hit.score == 0 || !w.foreground() {
 		if goalHUD.release != nil {
 			goalHUD.clear()
 		}
@@ -83,21 +84,23 @@ var pathOrigin point
 
 func (w *walker) drawPath() {
 	c := &w.pathRun
-	if !w.status.Running || !c.active || len(c.current) == 0 || !w.foreground() {
+	if !w.status.Running || (c.phase != preview && c.phase != walking) || !w.foreground() {
 		if pathHUD.release != nil {
 			pathHUD.clear()
 		}
 		return
 	}
 	defer physicalPixels()()
-	p := point{18, w.tape.Height/2 + 70}
+	a, b := c.endpoints(int(w.tape.Width), int(w.tape.Height))
+	bounds := image.Rect(a.X, a.Y, b.X, b.Y).Inset(-12)
+	p := point{int32(bounds.Min.X), int32(bounds.Min.Y)}
 	if call("ClientToScreen", w.window, uintptr(unsafe.Pointer(&p))) == 0 {
 		pathHUD.clear()
 		return
 	}
 	pathOrigin = p
-	img := image.NewRGBA(image.Rect(0, 0, 244, 116))
-	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{13, 14, 19, 196}), image.Point{}, draw.Src)
+	a, b = a.Sub(bounds.Min), b.Sub(bounds.Min)
+	img := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
 	dot := func(p image.Point, r int, ink color.RGBA) {
 		for y := -r; y <= r; y++ {
 			for x := -r; x <= r; x++ {
@@ -107,26 +110,30 @@ func (w *walker) drawPath() {
 			}
 		}
 	}
-	pts := c.points()
-	red := color.RGBA{255, 56, 79, 255}
-	green := color.RGBA{50, 241, 159, 255}
-	for i := 1; i < len(pts); i++ {
-		a, b := pts[i-1], pts[i]
-		delta := b.Sub(a)
-		count := max(1, abs(delta.X), abs(delta.Y))
-		ink := red
-		if i <= c.index {
-			ink = green
+	delta := b.Sub(a)
+	count := max(1, abs(delta.X), abs(delta.Y))
+	progress := c.progress(time.Now())
+	for i := 0; i <= count; i++ {
+		dot(a.Add(delta.Mul(i).Div(count)), 5, color.RGBA{13, 14, 19, 196})
+	}
+	for i := 0; i <= count; i++ {
+		ink := color.RGBA{255, 56, 79, 255}
+		if i*100 <= progress*count {
+			ink = color.RGBA{50, 241, 159, 255}
 		}
-		for k := 0; k <= count; k++ {
-			dot(a.Add(delta.Mul(k).Div(count)), 2, ink)
+		if i%22 < 16 {
+			dot(a.Add(delta.Mul(i).Div(count)), 3, ink)
 		}
 	}
-	dot(pts[0], 5, green)
-	dot(pts[len(pts)-1], 6, red)
-	dot(pts[c.index], 4, color.RGBA{255, 255, 255, 255})
+	dot(a, 6, color.RGBA{50, 241, 159, 255})
+	dot(b, 8, color.RGBA{255, 56, 79, 255})
+	dot(a.Add(delta.Mul(progress).Div(100)), 5, color.RGBA{255, 255, 255, 255})
 	var buf bytes.Buffer
 	if png.Encode(&buf, img) == nil {
 		pathHUD.paint(base64.StdEncoding.EncodeToString(buf.Bytes()), 0, 100, 0)
+		if !c.drawn && pathHUD.release != nil && call("IsWindowVisible", pathHUD.overlay) != 0 {
+			c.drawn = true
+			c.start = time.Now().Add(240 * time.Millisecond)
+		}
 	}
 }

@@ -2,85 +2,54 @@ package main
 
 import (
 	"image"
-	"math"
+	"time"
 )
 
-// A leg starts at an actual interaction. Do not reuse the initial approach
-// from an arbitrary starting point as the return route.
-type pathStep struct {
-	key      uint16
-	ms, drag int
-}
+type legPhase byte
+
+const (
+	looking legPhase = iota
+	preview
+	walking
+	arrival
+)
+
+// One immutable straight segment, calculated after aiming at the visible
+// endpoint. Only the route timer advances it. No learned input is replayed.
 type commute struct {
-	legs           [2][]pathStep
-	current        []pathStep
-	side, index    int
-	active, replay bool
+	phase           legPhase
+	target          sight
+	duration        time.Duration
+	deadline, start time.Time
+	drawn           bool
 }
 
-func (c *commute) start(toCar bool) {
-	c.side = 0
-	if toCar {
-		c.side = 1
+// Calibrated time refers to the far sample at its original scale. Apparent
+// size is inversely proportional to distance at constant field of view.
+// Near references use a separate scale, so never compare those directly.
+func planLeg(hit sight, ms int, now time.Time) commute {
+	if hit.score == 0 || hit.near || hit.ambiguous || hit.recovering || hit.tracked || hit.scale <= 0 {
+		return commute{}
 	}
-	c.active = true
-	c.index = 0
-	c.current = c.legs[c.side]
-	c.replay = len(c.current) > 0
+	if ms == 0 {
+		ms = 1800
+	}
+	if hit.closeSample {
+		ms = ms * max(10, 100-hit.scale) / 100
+	} else {
+		ms = ms * 100 / hit.scale
+	}
+	return commute{phase: preview, target: hit, duration: time.Duration(max(100, min(15000, ms))) * time.Millisecond, deadline: now.Add(2 * time.Second)}
 }
-func (c *commute) remember(key uint16, ms, drag int) {
-	if c.active && !c.replay && (key == forward || key == leftTurn || key == rightTurn) {
-		c.current = append(c.current, pathStep{key, ms, drag})
-		c.index = len(c.current)
+func (c *commute) progress(now time.Time) int {
+	if c.phase == arrival {
+		return 100
 	}
+	if c.phase != walking || c.duration <= 0 {
+		return 0
+	}
+	return min(100, max(0, int(now.Sub(c.start)*100/c.duration)))
 }
-func (c *commute) commit() {
-	if !c.active {
-		return
-	}
-	if !c.replay {
-		for _, s := range c.current {
-			if s.key == forward {
-				c.legs[c.side] = c.current
-				break
-			}
-		}
-	}
-	c.active = false
-}
-func (c *commute) advance() (pathStep, bool) {
-	if !c.active || !c.replay || c.index >= len(c.current) {
-		return pathStep{}, false
-	}
-	s := c.current[c.index]
-	c.index++
-	return s, true
-}
-
-// Schematic dead reckoning, without world coordinates. Rotate relative to
-// the first forward pulse, since turning at the start is not a displacement.
-func (c *commute) points() []image.Point {
-	path := []image.Point{{}}
-	x, y, angle := 0., 0., 0.
-	minX, minY, maxX, maxY := 0., 0., 0., 0.
-	for _, s := range c.current {
-		if s.key == forward {
-			x += math.Cos(angle) * float64(s.ms)
-			y += math.Sin(angle) * float64(s.ms)
-		} else if x != 0 || y != 0 {
-			amount := s.ms
-			if s.key == leftTurn {
-				amount = -amount
-			}
-			angle += float64(amount) * math.Pi / 1100
-		}
-		minX, maxX = math.Min(minX, x), math.Max(maxX, x)
-		minY, maxY = math.Min(minY, y), math.Max(maxY, y)
-		path = append(path, image.Pt(int(x), int(y)))
-	}
-	scale := min(210/max(1, maxX-minX), 82/max(1, maxY-minY))
-	for i, p := range path {
-		path[i] = image.Pt(122+int((float64(p.X)-(maxX+minX)/2)*scale), 58+int((float64(p.Y)-(maxY+minY)/2)*scale))
-	}
-	return path
+func (c *commute) endpoints(width, height int) (image.Point, image.Point) {
+	return image.Pt(width/2, height*66/100), image.Pt(c.target.x*width/planeW, c.target.y*height/planeH)
 }

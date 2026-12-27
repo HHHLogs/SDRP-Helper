@@ -157,3 +157,72 @@ func TestRouteShuttleRetryF(t *testing.T) {
 		t.Fatal("second retry")
 	}
 }
+
+func TestRoutePlannedTravel(t *testing.T) {
+	if os.Getenv("SD_CLICK_TEST") != "1" {
+		t.Skip("interactive desktop")
+	}
+	defer physicalPixels()()
+	h := call("CreateWindowExW", 0x80, uintptr(unsafe.Pointer(wide("STATIC"))), 0, 0x80c00100, 80, 80, 600, 400, 0, 0, 0, 0)
+	if h == 0 {
+		t.Fatal("receiver")
+	}
+	defer call("DestroyWindow", h)
+	call("ShowWindow", h, 5)
+	call("SetForegroundWindow", h)
+	probePump(h)
+	w := walker{window: h, opts: walkOptions{Mode: "shuttle", Follow: true, BoxWalk: 400, CarWalk: 600, TurnMS: 100}, status: walkStatus{Running: true}}
+	defer w.stop("", "", false)
+	w.tape.Width, w.tape.Height = walkSize(h)
+	defer func() {
+		pathHUD.clear()
+		if pathHUD.overlay != 0 {
+			call("DestroyWindow", pathHUD.overlay)
+			pathHUD = hudWindow{}
+		}
+	}()
+	for _, car := range []bool{false, true, false} {
+		w.shuttle = shuttleRun{navigator: navigator{car: car}}
+		w.pathRun = commute{}
+		hit := sight{x: 160, y: 64, score: 1, scale: 100}
+		for i := 0; i < 2; i++ {
+			if err := w.onSight(new(plane), hit, false, time.Now()); err != "" {
+				t.Fatal(err)
+			}
+		}
+		if w.held != 0 || w.pathRun.phase != preview {
+			t.Fatal("movement before plan")
+		}
+		w.drawPath()
+		if !w.pathRun.drawn || !w.foreground() {
+			t.Fatal("missing preview")
+		}
+		at := w.pathRun.start
+		frames := w.status.Frames
+		// This is a STATIC test window. Calling the Roblox scanner here would fail.
+		for _, ms := range []int{-10, 0, 70, 200, 350} {
+			if err := w.shuttleTick(at.Add(time.Duration(ms) * time.Millisecond)); err != "" {
+				t.Fatal(err)
+			}
+			if (ms >= 0) != (w.held == forward) || w.status.Frames != frames {
+				t.Fatal("scan or incorrect key state", ms)
+			}
+		}
+		duration := 400
+		if car {
+			duration = 600
+		}
+		end := at.Add(time.Duration(duration) * time.Millisecond)
+		if err := w.shuttleTick(end); err != "" || w.held != 0 || w.pathRun.phase != arrival || w.status.Frames != frames {
+			t.Fatal("arrival", err)
+		}
+		w.drawPath()
+		if err := w.onSight(new(plane), hit, false, end.Add(300*time.Millisecond)); err != "" || w.held != 0 {
+			t.Fatal("walked beyond endpoint", err)
+		}
+		if err := w.onSight(new(plane), hit, false, end.Add(4*time.Second)); err == "" {
+			t.Fatal("missing endpoint timeout")
+		}
+		probePump(h)
+	}
+}

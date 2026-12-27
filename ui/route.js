@@ -21,6 +21,9 @@ function routeOptions(raw = {}) {
         : "record",
     Inspect: ["box", "car"].includes(raw.Inspect) ? raw.Inspect : "",
     Follow: raw.Follow ?? true,
+    BoxWalk: raw.BoxWalk || 1800,
+    CarWalk: raw.CarWalk || 1800,
+    TurnMS: raw.TurnMS ?? 900,
     Confirm: !!raw.Confirm,
     Pause: raw.Pause || 500,
     BoxHold: raw.BoxHold || 500,
@@ -233,6 +236,10 @@ function routeFields() {
   const recording = p.route.Mode === "record";
   const shuttle = p.route.Mode === "shuttle";
   $("shuttleSetup").hidden = !shuttle;
+  for (const item of $("shuttleSetup").querySelectorAll(
+    ".walkTime,#turnSettings",
+  ))
+    item.hidden = !p.route.Follow || !!p.route.Inspect;
   $("routeSettings").classList.toggle("shuttling", shuttle);
   $("tripLimit").hidden = !shuttle;
   $("proofSetup").hidden = !p.route.Confirm;
@@ -278,7 +285,8 @@ function mountRoute() {
  <label>Действие<select name="Inspect" id="inspectGoal"><option value="">Полный цикл</option><option value="box" ${r.Inspect === "box" ? "selected" : ""}>Проверить ящик</option><option value="car" ${r.Inspect === "car" ? "selected" : ""}>Проверить машину</option></select></label>
  <small>В проверке идите сами и поворачивайте камеру. F11 запускает и останавливает проверку в Roblox. Для автоматического движения выберите «Полный цикл». Жёлтая рамка — цель найдена, зелёная — вблизи. Полоска показывает сходство с образцом.</small>
  <label class="option">По маршруту<input type="checkbox" name="Follow" class="switch" style="width:43px" ${r.Follow ? "checked" : ""}></label>
- <small>Первый проход запоминает оба направления. Схема слева показывает путь по движениям. Повтор идёт без поиска между точками до остановки F11. Подсказки можно запомнить, наведя курсор на букву E или F.</small>
+ <small>Перед каждым переходом Helper наводится на цель и рисует линию. Во время ходьбы поиск выключен. Укажите время прямого прохода от дальнего образца до каждой цели. Для подсказки наведите курсор на E или F.</small>
+ <div id="turnSettings">${num("TurnMS", "Разворот, мс · 0 для отключения", 0, 2500)}</div>
  <div class="shuttleCards">
  ${[
    ["box", "Ящик", "cargo", "E"],
@@ -287,6 +295,7 @@ function mountRoute() {
    .map(([id, title, icon, action], i) => {
      const k = i ? "Car" : "Box";
      return `<section><b>${svg(icon)} 0${i + 1}　${title}</b><div class="buttons">${sampleButton(id + "Far", "Издалека")}${sampleButton(id + "Near", "Вблизи")}${sampleButton(id + "Prompt", "Подсказка " + action)}</div>
+ <div class="walkTime">${num(k + "Walk", i ? "До машины, мс" : "До ящика, мс", 100, 15000)}</div>
  ${num(k + "Hold", "Удержание " + action + ", мс", 60, 5000)}
  ${i ? "<small>Автоматически F, затем загрузка F8</small>" : num("Pause", "Пауза между 6 нажатиями, мс", 100, 10000)}</section>`;
    })

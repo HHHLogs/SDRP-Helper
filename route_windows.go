@@ -152,6 +152,7 @@ func (w *walker) stop(stage, reason string, success bool) {
 	if w.opts.Mode != "shuttle" {
 		w.status.Target = ""
 	}
+	w.pathRun = commute{}
 	w.status.Running = false
 	w.status.Loading = false
 	w.cargo = routeCargo{}

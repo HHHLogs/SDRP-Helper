@@ -14,6 +14,7 @@ type shuttleRun struct {
 	purchases    int
 	waitingProof time.Time
 	retriedF     bool
+	turnAround   bool
 }
 
 func (w *walker) startShuttle(o walkOptions) string {
@@ -39,6 +40,16 @@ func (w *walker) startShuttle(o walkOptions) string {
 	if o.BoxHold < 60 || o.BoxHold > 5000 || o.CarHold < 60 || o.CarHold > 5000 {
 		return "Проверьте время удержания E и F"
 	}
+	if o.Follow && o.Inspect == "" {
+		if o.TurnMS < 0 || o.TurnMS > 2500 {
+			return "Проверьте длительность разворота"
+		}
+		for _, ms := range []int{o.BoxWalk, o.CarWalk} {
+			if ms != 0 && (ms < 100 || ms > 15000) {
+				return "Время перехода от 100 до 15000 мс"
+			}
+		}
+	}
 	w.pathRun = commute{}
 	w.shuttle = shuttleRun{samples: learned, navigator: navigator{car: o.Inspect == "car"}}
 	return ""
@@ -48,6 +59,9 @@ func (w *walker) startShuttle(o walkOptions) string {
 // the 10 ms route timer independently of the WebView status poll.
 func (w *walker) shuttleTick(now time.Time) string {
 	n := &w.shuttle
+	if w.pathRun.phase == preview || w.pathRun.phase == walking {
+		return w.travelTick(now)
+	}
 	if w.align.drag || w.align.arrow != 0 {
 		return w.cameraTick(now)
 	}
@@ -82,23 +96,13 @@ func (w *walker) shuttleTick(now time.Time) string {
 	if w.opts.Inspect == "" && (modifiersHeld() || walkMask(true) != 0) {
 		return "Ручное управление · маршрут остановлен"
 	}
-	if step, ok := w.pathRun.advance(); ok {
-		c := &w.pathRun
-		n.hit = sight{}
-		dest := "к ящику"
-		if n.car {
-			dest = "к машине"
+	if n.turnAround && w.opts.Follow && w.opts.Inspect == "" && w.opts.TurnMS > 0 {
+		n.turnAround = false
+		if err := w.apply(walkStep{Mask: rightTurn}); err != "" {
+			return err
 		}
-		w.status.Target = fmt.Sprintf("Путь %s · %d/%d", dest, c.index, len(c.current))
-		w.status.Stage = "По маршруту " + dest
-		w.status.Percent = 100 * c.index / len(c.current)
-		if step.drag != 0 {
-			return w.turnCamera(step.drag, 0, now)
-		}
-		if reason := w.apply(walkStep{Mask: step.key}); reason != "" {
-			return reason
-		}
-		n.next = now.Add(time.Duration(step.ms) * time.Millisecond)
+		w.status.Stage = "Разворачиваюсь"
+		n.next = now.Add(time.Duration(w.opts.TurnMS) * time.Millisecond)
 		return ""
 	}
 	var scene *plane
@@ -175,6 +179,18 @@ func (w *walker) onSight(scene *plane, hit sight, proof bool, now time.Time) str
 	if reason := n.checkTurn(scene); reason != "" {
 		return reason
 	}
+	if w.opts.Follow && w.pathRun.phase == arrival {
+		if !now.Before(w.pathRun.deadline) {
+			return "Не подтверждено прибытие · проверьте время перехода"
+		}
+		if !hit.near {
+			n.previous = sight{}
+			w.status.Stage = "Подтверждаю прибытие"
+			n.next = now.Add(110 * time.Millisecond)
+			return ""
+		}
+	}
+	n.precise = w.opts.Follow && w.pathRun.phase == looking
 	m := n.plan(hit, now)
 	if m.err != "" {
 		return m.err
@@ -191,6 +207,28 @@ func (w *walker) onSight(scene *plane, hit sight, proof bool, now time.Time) str
 	if m.key == 0 {
 		n.next = now.Add(100 * time.Millisecond)
 		return ""
+	}
+	if w.opts.Follow {
+		switch m.key {
+		case forward:
+			if w.pathRun.phase != looking {
+				return "Цель вне радиуса взаимодействия"
+			}
+			ms := w.opts.BoxWalk
+			if n.car {
+				ms = w.opts.CarWalk
+			}
+			w.pathRun = planLeg(hit, ms, now)
+			if w.pathRun.phase != preview {
+				return "Нет устойчивой цели для построения пути"
+			}
+			w.status.Target = "Маршрут · " + name
+			w.status.Stage = fmt.Sprintf("Путь построен · %.2f с", w.pathRun.duration.Seconds())
+			w.status.Percent = 0
+			return ""
+		case buy, interact:
+			w.pathRun = commute{}
+		}
 	}
 	if m.key == interact {
 		m.ms = w.opts.CarHold
@@ -224,14 +262,14 @@ func (w *walker) onSight(scene *plane, hit sight, proof bool, now time.Time) str
 			if m.key == leftTurn {
 				dx = -dx
 			}
-			w.pathRun.remember(m.key, m.ms, dx)
+
 			return w.turnCamera(dx, 0, now)
 		}
 	}
 	if reason := w.apply(walkStep{Mask: m.key}); reason != "" {
 		return reason
 	}
-	w.pathRun.remember(m.key, m.ms, 0)
+
 	n.next = now.Add(time.Duration(m.ms) * time.Millisecond)
 	return ""
 }
@@ -246,11 +284,10 @@ func (w *walker) finishPress(now time.Time) {
 		w.status.Stage = fmt.Sprintf("Подтверждено · %d/6", n.purchases)
 	}
 	if n.purchases == 6 {
-		if w.opts.Follow {
-			w.pathRun.commit()
-			w.pathRun.start(true)
-		}
+		w.pathRun = commute{}
+		w.align = alignment{}
 		n.navigator = navigator{car: true}
+		n.turnAround = true
 		n.hit = sight{}
 		w.status.Target = ""
 		w.status.Stage += " · к машине"
@@ -299,4 +336,49 @@ func (w *walker) openFirst(h uintptr, f frame, l layout, rect [4]int32, refresh 
 	w.cargo.queue = q
 	w.cargo.phase = "load"
 	return observation{State: d.status}
+}
+
+// All intermediate ticks return here, before capture, OCR or target search.
+// Keep stop, manual input, focus and timeout handling independent of vision.
+func (w *walker) travelTick(now time.Time) string {
+	c := &w.pathRun
+	if modifiersHeld() || walkMask(true)&^w.held != 0 {
+		return "Ручное управление · маршрут остановлен"
+	}
+	if c.phase == preview {
+		if !c.drawn {
+			if !now.Before(c.deadline) {
+				return "Не удалось показать маршрут"
+			}
+			return ""
+		}
+		if now.Before(c.start) {
+			return ""
+		}
+		if err := w.apply(walkStep{Mask: forward}); err != "" {
+			return err
+		}
+		c.phase = walking
+		c.start = now
+		w.status.Stage = "Иду к ящику"
+		if w.shuttle.car {
+			w.status.Stage = "Иду к машине"
+		}
+	}
+	w.status.Percent = c.progress(now)
+	if now.Sub(c.start) < c.duration {
+		return ""
+	}
+	if err := w.apply(walkStep{}); err != "" {
+		return err
+	}
+	c.phase = arrival
+	c.deadline = now.Add(3500 * time.Millisecond)
+	n := &w.shuttle
+	n.next = now.Add(220 * time.Millisecond)
+	n.hit = sight{}
+	n.navigator = navigator{car: n.car}
+	w.status.Target = ""
+	w.status.Stage = "Проверяю прибытие"
+	return ""
 }

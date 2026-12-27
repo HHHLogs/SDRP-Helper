@@ -61,7 +61,11 @@ func (win *hudWindow) paint(data string, ms, opacity, y int) {
 		return
 	}
 	cfg, err := png.DecodeConfig(bytes.NewReader(raw))
-	if err != nil || cfg.Width > 500 || cfg.Height > 600 {
+	maxH := 600
+	if win == &pathHUD {
+		maxH = 8192
+	}
+	if err != nil || cfg.Width > 500 || cfg.Height > maxH {
 		return
 	}
 	img, err := png.Decode(bytes.NewReader(raw))

@@ -3,47 +3,31 @@ package main
 import (
 	"image"
 	"testing"
+	"time"
 )
 
 func TestRouteCommute(t *testing.T) {
-	var c commute
-	c.remember(forward, 456, 0)
-	c.commit()
-	for _, car := range []bool{true, false} {
-		c.start(car)
-		if c.replay || len(c.current) != 0 {
-			t.Fatal("unexpected cache")
+	now := time.Now()
+	for _, tc := range []struct {
+		scale int
+		close bool
+		want  int
+	}{{100, false, 1800}, {150, false, 1200}, {75, true, 450}} {
+		c := planLeg(sight{x: 163, y: 70, score: .9, scale: tc.scale, closeSample: tc.close}, 1800, now)
+		a, b := c.endpoints(1920, 1080)
+		if c.phase != preview || c.duration.Milliseconds() != int64(tc.want) || a.X != 960 || b != image.Pt(978, 420) {
+			t.Fatal(c, a, b)
 		}
-		if car {
-			c.remember(leftTurn, 70, 0)
-		} else {
-			c.remember(rightTurn, 80, 0)
+		c.phase = walking
+		c.start = now
+		if c.progress(now.Add(c.duration/2)) != 50 || c.progress(now.Add(c.duration)) != 100 {
+			t.Fatal("timing")
 		}
-		c.remember(forward, 210, 0)
-		c.remember(buy, 500, 0)
-		c.remember(interact, 100, 0)
-		c.commit()
 	}
-	for _, car := range []bool{true, false, true, false} {
-		c.start(car)
-		if !c.replay {
-			t.Fatal("no replay")
+	for _, hit := range []sight{{}, {near: true, score: 1, scale: 100}, {tracked: true, score: .9, scale: 120}, {ambiguous: true, score: .9, scale: 100}} {
+		if planLeg(hit, 1800, now).phase != looking {
+			t.Fatal("unsafe start", hit)
 		}
-		step, ok := c.advance()
-		if !ok || car && step.key != leftTurn || !car && step.key != rightTurn {
-			t.Fatal(step)
-		}
-		if step, ok = c.advance(); !ok || step.key != forward || step.ms != 210 {
-			t.Fatal(step)
-		}
-		if _, ok = c.advance(); ok {
-			t.Fatal("unexpected input")
-		}
-		points := c.points()
-		if len(points) != 3 || points[0].X >= points[2].X {
-			t.Fatal(points)
-		}
-		c.commit()
 	}
 }
 

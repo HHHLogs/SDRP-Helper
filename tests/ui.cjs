@@ -544,6 +544,8 @@ async function run() {
       await page.evaluate(() => hot("F11"));
     }
     await page.selectOption("#inspectGoal", "");
+    await page.fill("[name=CarWalk]", "2150");
+    await page.fill("[name=BoxWalk]", "1750");
     await page.check("[name=Confirm]");
     assert.ok(await page.isVisible("[data-sample=received]"));
     await page.locator("#route").screenshot({
@@ -555,6 +557,10 @@ async function run() {
     assert.equal(await page.evaluate(() => rc.Repeat), 20);
     assert.equal(await page.evaluate(() => rc.BoxHold), 500);
     assert.equal(await page.evaluate(() => rc.Follow), true);
+    assert.deepEqual(
+      await page.evaluate(() => [rc.BoxWalk, rc.CarWalk, rc.TurnMS]),
+      [1750, 2150, 900],
+    );
     assert.equal(await page.locator("[data-sample=carPrompt]").count(), 1);
     await page.evaluate(() => hot("F11"));
     assert.equal(await page.evaluate(() => lastRoute.Running), false);

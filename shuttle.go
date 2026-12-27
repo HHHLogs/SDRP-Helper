@@ -261,6 +261,7 @@ func (t *goalTrack) find(p *plane, near, far mark) sight {
 }
 
 type navigator struct {
+	precise                                      bool
 	track                                        goalTrack
 	uncertain                                    int
 	car                                          bool
@@ -344,7 +345,11 @@ func (n *navigator) plan(hit sight, now time.Time) motion {
 	n.unstable, n.misses = 0, 0
 	n.searchStart = time.Time{}
 	dx := hit.x - planeW/2
-	if !hit.prompt && abs(dx) > 12 {
+	tolerance := 12
+	if n.precise && !hit.near {
+		tolerance = 5
+	}
+	if !hit.prompt && abs(dx) > tolerance {
 		n.track = goalTrack{}
 		n.turns++
 		if n.turns > 10 {
