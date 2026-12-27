@@ -1,40 +1,42 @@
 all modules verified
 === RUN   TestAmount
---- PASS: TestAmount (0.20s)
+--- PASS: TestAmount (0.22s)
 === RUN   TestNegotiation
 --- PASS: TestNegotiation (0.00s)
 === RUN   TestNegotiationNoBlindRetries
 --- PASS: TestNegotiationNoBlindRetries (0.00s)
 === RUN   TestNegotiationGrayFrame
---- PASS: TestNegotiationGrayFrame (0.24s)
+--- PASS: TestNegotiationGrayFrame (0.12s)
 === RUN   TestNegotiationRepeatedRaise
 --- PASS: TestNegotiationRepeatedRaise (0.00s)
 === RUN   TestRouteCamera
---- PASS: TestRouteCamera (0.08s)
+--- PASS: TestRouteCamera (0.13s)
 === RUN   TestPage
---- PASS: TestPage (0.00s)
+--- PASS: TestPage (0.01s)
 === RUN   TestSave
 --- PASS: TestSave (0.01s)
 === RUN   TestCodes
 --- PASS: TestCodes (0.00s)
 === RUN   TestVehicleHoverAndMiss
---- PASS: TestVehicleHoverAndMiss (0.21s)
+--- PASS: TestVehicleHoverAndMiss (0.28s)
 === RUN   TestVehicleEngineNoRing
---- PASS: TestVehicleEngineNoRing (0.65s)
+--- PASS: TestVehicleEngineNoRing (0.59s)
 === RUN   TestVehicleOccupiedAfterGlide
 --- PASS: TestVehicleOccupiedAfterGlide (0.06s)
 === RUN   TestVehicleHandOnDot
---- PASS: TestVehicleHandOnDot (0.24s)
+--- PASS: TestVehicleHandOnDot (0.21s)
 === RUN   TestVehicleLivePump
---- PASS: TestVehicleLivePump (0.02s)
+--- PASS: TestVehicleLivePump (0.00s)
+=== RUN   TestVehicleGarageGate
+--- PASS: TestVehicleGarageGate (0.00s)
 === RUN   TestVehicleLiveGarage
 --- PASS: TestVehicleLiveGarage (0.01s)
 === RUN   TestVehicleLiveTransfer
---- PASS: TestVehicleLiveTransfer (0.00s)
+--- PASS: TestVehicleLiveTransfer (0.01s)
 === RUN   TestVehicleLiveHomes
 --- PASS: TestVehicleLiveHomes (0.00s)
 === RUN   TestVehicleLiveReward
---- PASS: TestVehicleLiveReward (0.00s)
+--- PASS: TestVehicleLiveReward (0.01s)
 === RUN   TestVehicleLiveRelease
 --- PASS: TestVehicleLiveRelease (0.00s)
 === RUN   TestVehicleMenuSamples
@@ -50,13 +52,13 @@ all modules verified
 === RUN   TestSmoothCancellation
 --- PASS: TestSmoothCancellation (0.00s)
 === RUN   TestVehicleMemoryRestart
---- PASS: TestVehicleMemoryRestart (0.13s)
+--- PASS: TestVehicleMemoryRestart (0.15s)
 === RUN   TestVehicleMemoryRoute
 --- PASS: TestVehicleMemoryRoute (0.00s)
 === RUN   TestVehicleMemoryReopened
 --- PASS: TestVehicleMemoryReopened (0.00s)
 === RUN   TestVehicleMissedSwitch
---- PASS: TestVehicleMissedSwitch (0.11s)
+--- PASS: TestVehicleMissedSwitch (0.10s)
 === RUN   TestVehicleMissingProgress
 --- PASS: TestVehicleMissingProgress (0.00s)
 === RUN   TestVehicleBagRecovery
@@ -64,11 +66,11 @@ all modules verified
 === RUN   TestVehicleDepletionResume
 --- PASS: TestVehicleDepletionResume (0.10s)
 === RUN   TestReferences
---- PASS: TestReferences (2.31s)
+--- PASS: TestReferences (2.08s)
 === RUN   TestIndependentScale
---- PASS: TestIndependentScale (0.39s)
+--- PASS: TestIndependentScale (0.25s)
 === RUN   TestBorderShift
---- PASS: TestBorderShift (0.12s)
+--- PASS: TestBorderShift (0.11s)
 === RUN   TestRouteProtocol
 --- PASS: TestRouteProtocol (0.00s)
 === RUN   TestRouteGuard
@@ -78,56 +80,56 @@ all modules verified
 === RUN   TestRouteLoopback
 --- PASS: TestRouteLoopback (0.01s)
 === RUN   TestRouteShuttleVision
---- PASS: TestRouteShuttleVision (0.07s)
+--- PASS: TestRouteShuttleVision (0.08s)
 === RUN   TestRouteShuttleLoop
 --- PASS: TestRouteShuttleLoop (0.00s)
 === RUN   TestRouteShuttleLimits
 --- PASS: TestRouteShuttleLimits (0.00s)
 === RUN   TestVehicleWithdrawalWheel
---- PASS: TestVehicleWithdrawalWheel (0.37s)
+--- PASS: TestVehicleWithdrawalWheel (0.23s)
 === RUN   TestVehicleWithdrawalMixed
---- PASS: TestVehicleWithdrawalMixed (0.23s)
+--- PASS: TestVehicleWithdrawalMixed (0.16s)
 === RUN   TestVehicleWindowed
---- PASS: TestVehicleWindowed (0.78s)
+--- PASS: TestVehicleWindowed (0.80s)
 === RUN   TestVehicleObscuredWheel
 --- PASS: TestVehicleObscuredWheel (0.01s)
 === RUN   TestTelegramMonitor
 --- PASS: TestTelegramMonitor (0.01s)
 === RUN   TestVehicleAudit
---- PASS: TestVehicleAudit (1.73s)
+--- PASS: TestVehicleAudit (0.89s)
 === RUN   TestTelegramRetryAfterOutage
---- PASS: TestTelegramRetryAfterOutage (0.00s)
+--- PASS: TestTelegramRetryAfterOutage (0.01s)
 === RUN   TestTrunkReference
-    trunk_test.go:34: 1920 37.94451ms {{754 446} 80} true {0 [1 1 1 1 1 1 1] [{754 446} {834 446} {914 446} {994 446} {794 526} {874 526} {954 526}] 0 false false false {0 0}}
-    trunk_test.go:34: 1600 18.655057ms {{630 372} 66} true {0 [1 1 1 1 1 1 1] [{630 372} {696 372} {762 372} {828 372} {663 438} {729 438} {795 438}] 0 false false false {0 0}}
-    trunk_test.go:34: 1280 29.672535ms {{506 298} 52} true {0 [1 1 1 1 1 1 1] [{506 298} {558 298} {610 298} {662 298} {532 350} {584 350} {636 350}] 0 false false false {0 0}}
---- PASS: TestTrunkReference (0.57s)
+    trunk_test.go:34: 1920 9.097734ms {{754 446} 80} true {0 [1 1 1 1 1 1 1] [{754 446} {834 446} {914 446} {994 446} {794 526} {874 526} {954 526}] 0 false false false {0 0}}
+    trunk_test.go:34: 1600 5.042481ms {{630 372} 66} true {0 [1 1 1 1 1 1 1] [{630 372} {696 372} {762 372} {828 372} {663 438} {729 438} {795 438}] 0 false false false {0 0}}
+    trunk_test.go:34: 1280 13.767756ms {{506 298} 52} true {0 [1 1 1 1 1 1 1] [{506 298} {558 298} {610 298} {662 298} {532 350} {584 350} {636 350}] 0 false false false {0 0}}
+--- PASS: TestTrunkReference (0.21s)
 === RUN   TestRecording
---- PASS: TestRecording (0.29s)
+--- PASS: TestRecording (0.08s)
 === RUN   TestWheel
---- PASS: TestWheel (0.06s)
+--- PASS: TestWheel (0.03s)
 === RUN   TestHood
---- PASS: TestHood (0.31s)
+--- PASS: TestHood (0.19s)
 === RUN   TestOnlyOtherItemLeft
---- PASS: TestOnlyOtherItemLeft (0.02s)
+--- PASS: TestOnlyOtherItemLeft (0.01s)
 === RUN   TestVariableProgress
 --- PASS: TestVariableProgress (0.00s)
 === RUN   TestQueueFromRecording
---- PASS: TestQueueFromRecording (0.25s)
+--- PASS: TestQueueFromRecording (0.30s)
 === RUN   TestQueueSevenSlots
 --- PASS: TestQueueSevenSlots (0.06s)
 === RUN   TestQueueReorderedSlots
 --- PASS: TestQueueReorderedSlots (0.00s)
 === RUN   TestVehiclePanels
---- PASS: TestVehiclePanels (1.57s)
+--- PASS: TestVehiclePanels (1.16s)
 === RUN   TestVehicleCircuit
---- PASS: TestVehicleCircuit (1.14s)
+--- PASS: TestVehicleCircuit (0.87s)
 === RUN   TestVehicleSwitchGuards
---- PASS: TestVehicleSwitchGuards (0.13s)
+--- PASS: TestVehicleSwitchGuards (0.19s)
 === RUN   TestVehicleFullPanels
---- PASS: TestVehicleFullPanels (0.02s)
+--- PASS: TestVehicleFullPanels (0.04s)
 === RUN   TestVehicleMovingWheel
---- PASS: TestVehicleMovingWheel (0.86s)
+--- PASS: TestVehicleMovingWheel (0.66s)
 === RUN   TestVehicleRetryBounds
 --- PASS: TestVehicleRetryBounds (0.00s)
 === RUN   TestRouteWalk
@@ -139,4 +141,4 @@ all modules verified
 === RUN   TestVehicleWinterSigns
 --- PASS: TestVehicleWinterSigns (0.01s)
 PASS
-ok  	sdrp	13.478s
+ok  	sdrp	10.502s
