@@ -27,12 +27,15 @@ type walkTape struct {
 	Steps         []walkStep
 }
 type walkOptions struct {
-	Camera        bool
-	AutoLoad      bool
-	Delay         int
-	Mode, Name    string
-	Limit, Repeat int
-	Clicks        bool
+	Confirm          bool
+	Pause            int
+	BoxHold, CarHold int
+	Camera           bool
+	AutoLoad         bool
+	Delay            int
+	Mode, Name       string
+	Limit, Repeat    int
+	Clicks           bool
 }
 type walkSummary struct {
 	Name            string

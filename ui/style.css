@@ -1240,3 +1240,33 @@ pre {
   justify-content: flex-start;
   gap: 14px;
 }
+#routeSettings.shuttling > label:has(input[type="checkbox"]),
+#routeSettings.shuttling > #routeMark,
+#routeSettings.shuttling > #markHelp {
+  display: none;
+}
+#shuttleSetup {
+  grid-column: 1 / -1;
+}
+.shuttleCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+}
+.shuttleCards section {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  border: 1px solid var(--border);
+  background: linear-gradient(125deg, #ff30490c, #101014);
+  padding: 16px;
+  border-radius: 14px;
+}
+.shuttleCards b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.shuttleCards svg {
+  color: #ff4055;
+}

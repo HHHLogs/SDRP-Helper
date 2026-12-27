@@ -15,10 +15,18 @@ function routeOptions(raw = {}) {
     bind,
     enabled: !!raw.enabled,
     playerVersion: 1,
-    Mode: raw.playerVersion && raw.Mode === "play" ? "play" : "record",
+    Mode:
+      raw.playerVersion && ["play", "shuttle"].includes(raw.Mode)
+        ? raw.Mode
+        : "record",
+    Confirm: !!raw.Confirm,
+    Pause: raw.Pause || 500,
+    BoxHold: raw.BoxHold || 500,
+    CarHold: raw.CarHold || 120,
     Name: raw.playerVersion ? raw.Name || "" : "",
     title: raw.playerVersion ? raw.title || "" : "Маршрут 1",
     Repeat: raw.Repeat || 5,
+    Trips: raw.Trips || 20,
     AutoLoad: raw.AutoLoad ?? true,
     Clicks: !!raw.Clicks,
     Camera: !!raw.Camera,
@@ -95,6 +103,7 @@ async function routeAction(action, key) {
   const cmd = {
     ...r,
     Delay: p.cargo.delay,
+    Repeat: r.Mode === "shuttle" ? r.Trips : r.Repeat,
     Name: r.Mode === "record" ? r.title : r.Name,
   };
   let s;
@@ -180,7 +189,7 @@ async function routeAction(action, key) {
       $("routeMode").value = r.Mode;
       save();
     }
-    if (!s.Routes?.length && r.enabled && !s.Error) {
+    if (r.Mode !== "shuttle" && !s.Routes?.length && r.enabled && !s.Error) {
       r.Mode = "record";
       $("routeMode").value = r.Mode;
     }
@@ -205,15 +214,25 @@ async function routeAction(action, key) {
 function routeFields() {
   markLabel();
   const recording = p.route.Mode === "record";
+  const shuttle = p.route.Mode === "shuttle";
+  $("shuttleSetup").hidden = !shuttle;
+  $("routeSettings").classList.toggle("shuttling", shuttle);
+  $("tripLimit").hidden = !shuttle;
+  $("proofSetup").hidden = !p.route.Confirm;
+  $("routeInfo").hidden = shuttle;
   $("routeRecord").hidden = !recording;
-  $("routePlay").hidden = recording;
-  $("routeLoops").hidden = recording && !p.route.AutoLoad;
-  $("routeDelete").hidden = recording || !p.route.Name;
-  $("routeHint").textContent = p.route.AutoLoad
-    ? "Закончите путь у машины с открытым отсеком. После сохранения и каждого прохода Helper запустит загрузку. При нехватке коробок повторит путь до лимита."
-    : recording
-      ? "Встаньте у машины в San Diego. Нажмите бинд, пройдите маршрут и нажмите ещё раз для сохранения."
-      : "Вернитесь в исходную точку с тем же направлением камеры. Бинд запускает и останавливает повтор.";
+  $("routePlay").hidden = recording || shuttle;
+  $("routeLoops").hidden = shuttle || (recording && !p.route.AutoLoad);
+  $("routeDelete").hidden = shuttle || recording || !p.route.Name;
+  $("routeHint").textContent = shuttle
+    ? "Запуск и остановка · " +
+      p.route.bind +
+      ". Свободный путь, пешком. Загрузка F8 подключается автоматически. Используйте только с разрешения игры."
+    : p.route.AutoLoad
+      ? "Закончите путь у машины с открытым отсеком. После сохранения и каждого прохода Helper запустит загрузку. При нехватке коробок повторит путь до лимита."
+      : recording
+        ? "Встаньте у машины в San Diego. Нажмите бинд, пройдите маршрут и нажмите ещё раз для сохранения."
+        : "Вернитесь в исходную точку с тем же направлением камеры. Бинд запускает и останавливает повтор.";
 }
 function mountRoute() {
   const r = p.route;
@@ -228,10 +247,29 @@ function mountRoute() {
  <div class="drawer"><div><div class="routeBody"><div class="line"><b id="routeStage">Ожидание</b><span id="routeMeta"></span></div>
  <div class="bar"><div id="routeBar" style="width:0%"></div></div>
  <small id="routeInput"></small><fieldset id="routeSettings">
- <label>Режим<select name="Mode" id="routeMode"><option value="play">Воспроизведение</option><option value="record">Запись</option></select></label>
+ <label>Режим<select name="Mode" id="routeMode"><option value="play">Воспроизведение</option><option value="record">Запись</option><option value="shuttle">Ящик ↔ Машина</option></select></label>
  <label id="routePlay">Маршрут<select name="Name" id="routeSelect"><option value="">Выберите запись</option></select></label>
  <label id="routeRecord">Название<input name="title" maxlength="32" placeholder="Мой маршрут" value="${esc(r.title)}"></label>
+ <div id="tripLimit">${num("Trips", "Лимит подходов", 1, 50)}</div>
  <div id="routeLoops">${num("Repeat", "Повторений", 1, 50)}</div>${num("Limit", "Лимит, с", 10, 3600)}
+ <div id="shuttleSetup" hidden>
+ <p>Нажмите кнопку, наведите мышь на заметную деталь в Roblox и подтвердите показанным биндом. Снимите каждую цель с другого конца пути и рядом, когда доступны E у ящика и F у машины.</p>
+ <div class="shuttleCards">
+ ${[
+   ["box", "Ящик", "cargo", "E"],
+   ["car", "Машина", "garage", "F"],
+ ]
+   .map(([id, title, icon, action], i) => {
+     const k = i ? "Car" : "Box";
+     return `<section><b>${svg(icon)} 0${i + 1}　${title}</b><div class="buttons">${sampleButton(id + "Far", "Издалека")}${sampleButton(id + "Near", "Вблизи")}</div>
+ ${num(k + "Hold", "Удержание " + action + ", мс", 60, 5000)}
+ ${i ? "<small>Один раз F, затем загрузка F8</small>" : num("Pause", "Пауза между 6 нажатиями, мс", 100, 10000)}</section>`;
+   })
+   .join("")}
+ </div>
+ <label class="option">Проверять каждую покупку по уведомлению<input type="checkbox" class="switch" style="width:43px" name="Confirm" ${r.Confirm ? "checked" : ""}></label>
+ <div class="line" id="proofSetup">${sampleButton("received", "Предмет получен")}<small>Запомните значок или текст, который появляется только после получения.</small></div>
+ </div>
  <label>Запись и повтор ЛКМ <input type="checkbox" class="switch" name="Clicks" ${r.Clicks ? "checked" : ""} style="width:43px"></label>
  <label>Загрузка после пути · ${esc(p.cargo.bind)} <input type="checkbox" class="switch" name="AutoLoad" ${r.AutoLoad ? "checked" : ""} style="width:43px"></label>
  <label>Фиксация ракурса <input type="checkbox" class="switch" name="Camera" ${r.Camera ? "checked" : ""} style="width:43px"></label>
@@ -239,7 +277,7 @@ function mountRoute() {
  <small id="markHelp"></small>
  <button id="routeDelete">Удалить запись</button>
  </fieldset><p id="routeHint"></p>
- <small>WASD · Shift · пробел · E/F · ←/→. С фиксацией не поворачивайте камеру. Перед повтором встаньте там же и направьте камеру примерно как при записи. ПКМ, Esc и потеря фокуса отменяют маршрут. Включайте только с разрешения игры.</small>
+ <small id="routeInfo">WASD · Shift · пробел · E/F · ←/→. С фиксацией не поворачивайте камеру. Перед повтором встаньте там же и направьте камеру примерно как при записи. ПКМ, Esc и потеря фокуса отменяют маршрут. Включайте только с разрешения игры.</small>
  </div></div></div></article>`,
   );
   const el = $("route");

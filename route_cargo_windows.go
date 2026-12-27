@@ -32,7 +32,11 @@ func (w *walker) cargoTick() {
 	c := &w.cargo
 	if c.phase != "load" && now.After(c.until) {
 		reason := "В конце пути откройте меню и выберите отсек"
-		if c.phase != "wait" {
+		if c.phase == "collect" {
+			reason = "Получение предмета не подтверждено"
+		} else if c.phase == "wait" && w.opts.Mode == "shuttle" {
+			reason = "Меню отсеков не открылось после F"
+		} else if c.phase != "wait" {
 			reason = "Закрытие меню не подтверждено"
 		}
 		w.stop("Стоп", reason, false)
@@ -42,12 +46,27 @@ func (w *walker) cargoTick() {
 		if rect[2] != w.tape.Width || rect[3] != w.tape.Height {
 			return observation{Error: "Размер окна изменился"}
 		}
+		if c.phase == "collect" {
+			return w.collectFrame(f)
+		}
 		if c.phase == "load" {
 			return loadFrame(c.queue, h, f, rect, refresh)
 		}
 		l, state := locate(f, "cargo")
 		switch c.phase {
 		case "wait":
+			if w.opts.Mode == "shuttle" {
+				if state == "Меню отсеков" {
+					c.stable--
+					if c.stable <= -3 {
+						return w.openFirst(h, f, l, rect, refresh)
+					}
+					return observation{}
+				}
+				if c.stable < 0 {
+					c.stable = 0
+				}
+			}
 			if state == "" || state == "Меню отсеков" {
 				c.stable = 0
 				return observation{}
@@ -100,6 +119,9 @@ func (w *walker) cargoResult(result observation) {
 		w.status.Stage = result.State
 	}
 	if result.Done {
+		if w.opts.Mode == "shuttle" {
+			w.status.Percent = 100
+		}
 		w.stop(result.State, "", true)
 		return
 	}
@@ -119,6 +141,13 @@ func closePoint(l layout) image.Point { return image.Pt(int(l.x+292*l.s), int(l.
 func (w *walker) resumeWalk(now time.Time) {
 	w.replay.base = int(now.Sub(w.start).Milliseconds())
 	w.status.Loading = false
+	if w.opts.Mode == "shuttle" {
+		w.shuttle = shuttleRun{samples: w.shuttle.samples}
+		w.shuttle.next = now.Add(400 * time.Millisecond)
+		w.cargo = routeCargo{}
+		w.status.Stage = "Снова к ящику"
+		return
+	}
 	w.status.Stage = "Повтор · " + w.tape.Name
 	w.resetAngle()
 	w.status.Count = 0

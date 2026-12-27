@@ -1,0 +1,201 @@
+package main
+
+import (
+	"fmt"
+	"image"
+	"time"
+)
+
+type shuttleRun struct {
+	navigator
+	samples      marks
+	next         time.Time
+	purchases    int
+	waitingProof time.Time
+}
+
+func (w *walker) startShuttle(o walkOptions) string {
+	for _, id := range []string{"boxFar", "boxNear", "carFar", "carNear"} {
+		if !goalValid(learned[id]) {
+			return "Запомните обе цели издалека и вблизи"
+		}
+	}
+	if o.Confirm && !learned["received"].valid() {
+		return "Запомните уведомление о покупке"
+	}
+	if o.Pause < 100 || o.Pause > 10000 {
+		return "Проверьте паузу между покупками"
+	}
+	if o.BoxHold < 60 || o.BoxHold > 5000 || o.CarHold < 60 || o.CarHold > 5000 {
+		return "Проверьте время удержания E и F"
+	}
+	w.shuttle = shuttleRun{samples: learned}
+	return ""
+}
+
+// Never hold W while recognizing a frame. Movement and F are released by
+// the 10 ms route timer independently of the WebView status poll.
+func (w *walker) shuttleTick(now time.Time) string {
+	n := &w.shuttle
+	if w.align.drag || w.align.arrow != 0 {
+		return w.cameraTick(now)
+	}
+	if now.Before(n.next) || now.Before(w.align.next) {
+		return ""
+	}
+	if w.held != 0 {
+		pressed := w.held
+		if reason := w.apply(walkStep{}); reason != "" {
+			return reason
+		}
+		n.next = now.Add(130 * time.Millisecond)
+		switch pressed {
+		case buy:
+			if w.opts.Confirm {
+				w.beginCargo(now)
+				w.cargo.phase = "collect"
+				w.status.Stage = "Жду подтверждение покупки"
+			} else {
+				w.finishPress(now)
+			}
+		case interact:
+			w.beginCargo(now)
+			w.replay.cycles++
+			w.status.Cycles = w.replay.cycles
+			w.status.Percent = 80
+		}
+		return ""
+	}
+	if modifiersHeld() || walkMask(true) != 0 {
+		return "Ручное управление · маршрут остановлен"
+	}
+	var hit sight
+	var proof bool
+	result := readClient("shuttle", w.window, "", func(_ uintptr, f frame, _ [4]int32, _ func() bool) observation {
+		if _, state := locate(f, "cargo"); state != "" {
+			return observation{Error: "Закройте меню отсеков перед движением"}
+		}
+		id := "box"
+		if n.car {
+			id = "car"
+		}
+		scene := f.scene()
+		hit = scene.search(n.samples[id+"Near"], true)
+		if hit.score == 0 {
+			hit = scene.search(n.samples[id+"Far"], false)
+		}
+		proof = n.samples["received"].same(f.center())
+		return observation{}
+	})
+	if result.Error != "" {
+		return result.Error
+	}
+	m := n.decide(hit)
+	if m.err != "" {
+		return m.err
+	}
+	w.status.Stage = m.stage
+	w.status.Percent = 10
+	if n.car {
+		w.status.Percent = 55
+	}
+	if hit.score != 0 {
+		w.status.Percent += 15
+	}
+	now = time.Now()
+	if m.key == 0 {
+		n.next = now.Add(100 * time.Millisecond)
+		return ""
+	}
+	if m.key == interact {
+		m.ms = w.opts.CarHold
+	}
+	if m.key == buy {
+		if w.opts.Confirm && proof {
+			if n.waitingProof.IsZero() {
+				n.waitingProof = now
+			}
+			if now.Sub(n.waitingProof) > 6*time.Second {
+				return "Предыдущее уведомление не исчезло"
+			}
+			w.status.Stage = "Жду исчезновения уведомления"
+			n.next = now.Add(150 * time.Millisecond)
+			return ""
+		}
+		n.waitingProof = time.Time{}
+		m.ms = w.opts.BoxHold
+		w.status.Stage = fmt.Sprintf("Удерживаю E · %d/6", n.purchases+1)
+		w.status.Percent = 25 + n.purchases*5
+	}
+	if hit.score == 0 && (n.scans == 36 || n.scans == 72) {
+		dy := 18
+		if n.scans == 72 {
+			dy = -36
+		}
+		return w.turnCamera(0, dy, now)
+	}
+	if reason := w.apply(walkStep{Mask: m.key}); reason != "" {
+		return reason
+	}
+	n.next = now.Add(time.Duration(m.ms) * time.Millisecond)
+	return ""
+}
+
+func (w *walker) finishPress(now time.Time) {
+	n := &w.shuttle
+	n.purchases++
+	n.next = now.Add(time.Duration(w.opts.Pause) * time.Millisecond)
+	n.previous = sight{}
+	w.status.Stage = fmt.Sprintf("Нажатий E · %d/6", n.purchases)
+	if w.opts.Confirm {
+		w.status.Stage = fmt.Sprintf("Подтверждено · %d/6", n.purchases)
+	}
+	if n.purchases == 6 {
+		n.navigator = navigator{car: true}
+		w.status.Stage += " · к машине"
+	}
+}
+func (w *walker) collectFrame(f frame) observation {
+	if !w.shuttle.samples["received"].same(f.center()) {
+		w.cargo.stable = 0
+		return observation{}
+	}
+	w.cargo.stable++
+	if w.cargo.stable >= 2 {
+		w.finishPress(time.Now())
+		w.status.Loading = false
+		w.cargo = routeCargo{}
+	}
+	return observation{}
+}
+
+func (w *walker) openFirst(h uintptr, f frame, l layout, rect [4]int32, refresh func() bool) observation {
+	q := newTrunk(w.opts.Delay)
+	n := q.preferred
+	if n == 0 {
+		n = q.full.next(6)
+	}
+	if n == 0 {
+		n = 1
+	}
+	d := q.route(l, n, time.Now())
+	if d.failed || d.click == (image.Point{}) {
+		return observation{Error: d.status}
+	}
+	t := target{point: d.click, beforeClick: func() string {
+		if refresh() {
+			fresh, state := locate(f, "cargo")
+			if state == "Меню отсеков" && q.dotReady(fresh, state, d.click) || state == "" && q.hoverReady(l, d.click) {
+				return ""
+			}
+		}
+		return "Не удалось подтвердить точку отсека"
+	}}
+	defer leaveDot(h, l, d.click)
+	if reason := checkedInput(h, rect, t); reason != "" {
+		return observation{Error: reason}
+	}
+	w.cargo.queue = q
+	w.cargo.phase = "load"
+	return observation{State: d.status}
+}

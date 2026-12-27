@@ -173,6 +173,14 @@ func (f frame) learn(id string, mouse image.Point) (marks, string) {
 	x, y := l.relative(mouse)
 	saved := marks{}
 	switch id {
+	case "boxFar", "boxNear", "carFar", "carNear":
+		m, err := f.teachGoal(mouse)
+		if err != "" {
+			return nil, err
+		}
+		return marks{id: m}, ""
+	case "received":
+		saved[id] = l.mark(x, y, 48, 12)
 	case "garage":
 		l, wide := f.showroom()
 		if !wide || !l.spawn() {

@@ -8,6 +8,7 @@ import (
 type alignment struct {
 	active                  bool
 	next                    time.Time
+	sweeps                  int
 	tries, stable           int
 	drag                    bool
 	arrow                   uint16
@@ -131,7 +132,27 @@ func (w *walker) cameraTick(now time.Time) string {
 	dx, dy, ok := cameraOffset(w.tape.View, captureAngle(w.window))
 	if !ok {
 		a.stable = 0
-		w.status.Stage = "Не вижу ориентир · приблизьте ракурс к исходному"
+		if a.sweeps >= 108 {
+			return "Не вижу ориентир · проверьте старт и масштаб"
+		}
+		a.tries--
+		a.sweeps++
+		if a.sweeps == 36 || a.sweeps == 72 {
+			dy := 18
+			if a.sweeps == 72 {
+				dy = -36
+			}
+			return w.turnCamera(0, dy, now)
+		}
+		if modifiersHeld() || walkMask(true) != 0 {
+			return "Отпустите клавиши для поиска"
+		}
+		if err := w.apply(walkStep{Mask: rightTurn}); err != "" {
+			return err
+		}
+		a.arrow = rightTurn
+		a.next = time.Now().Add(120 * time.Millisecond)
+		w.status.Stage = "Круговой поиск ориентира"
 		return ""
 	}
 	if dx == 0 && dy == 0 {

@@ -35,9 +35,10 @@ func walkKeyboard(v uintptr, down bool) (winInput, bool) {
 }
 
 type walker struct {
-	draft walkTape
-	align alignment
-	cargo routeCargo
+	shuttle shuttleRun
+	draft   walkTape
+	align   alignment
+	cargo   routeCargo
 	sync.Mutex
 	path    string
 	enabled bool
@@ -208,6 +209,12 @@ func (w *walker) tick(ms int) {
 	if w.status.Loading {
 		return
 	}
+	if w.opts.Mode == "shuttle" {
+		if reason := w.shuttleTick(time.Now()); reason != "" {
+			w.stop("Стоп", reason, false)
+		}
+		return
+	}
 	if w.align.active {
 		if err := w.cameraTick(time.Now()); err != "" {
 			w.stop("Стоп", err, false)
@@ -253,7 +260,7 @@ func (w *walker) loop(run chan struct{}) {
 }
 func (w *walker) toggle(key, raw string) string {
 	if w.run != nil {
-		if w.opts.Mode == "play" {
+		if w.opts.Mode == "play" || w.opts.Mode == "shuttle" {
 			w.stop("Остановлено", "", false)
 			return ""
 		}
@@ -296,6 +303,9 @@ func (w *walker) toggle(key, raw string) string {
 	if json.Unmarshal([]byte(raw), &o) != nil || o.Limit < 10 || o.Limit > 3600 || o.Repeat < 1 || o.Repeat > 50 {
 		return "Проверьте настройки"
 	}
+	if o.Mode == "shuttle" {
+		o.Name = "Ящик ↔ Машина"
+	}
 	o.Name = strings.TrimSpace(o.Name)
 	if o.Name == "" || len([]rune(o.Name)) > 32 {
 		return "Укажите название или выберите маршрут"
@@ -314,7 +324,13 @@ func (w *walker) toggle(key, raw string) string {
 		}
 	}
 	stage := "Запись · " + o.Name
-	if o.Mode == "record" {
+	if o.Mode == "shuttle" {
+		if err := w.startShuttle(o); err != "" {
+			return err
+		}
+		selected = walkTape{Name: o.Name, Width: width, Height: height}
+		stage = "Ищу ящик"
+	} else if o.Mode == "record" {
 		if selected.Name != "" || len(w.tapes) >= 20 {
 			return "Имя занято или сохранено 20 маршрутов"
 		}

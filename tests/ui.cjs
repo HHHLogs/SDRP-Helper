@@ -508,6 +508,27 @@ async function run() {
     await page.waitForFunction(
       () => !document.querySelector("#routeSettings").disabled,
     );
+    await page.selectOption("#routeMode", "shuttle");
+    await page.waitForSelector("#shuttleSetup");
+    await click("[data-sample=boxFar]");
+    await page.evaluate(() => hot("F5"));
+    assert.deepEqual(await page.evaluate(() => window.sample), [
+      "F5",
+      "boxFar",
+    ]);
+    await page.check("[name=Confirm]");
+    assert.ok(await page.isVisible("[data-sample=received]"));
+    await page.locator("#route").screenshot({
+      path: "dist/shuttle.png",
+      style: "#island,#hud,#warning{visibility:hidden}",
+    });
+    await page.evaluate(() => hot("F11"));
+    assert.equal(await page.evaluate(() => rc.Mode), "shuttle");
+    assert.equal(await page.evaluate(() => rc.Repeat), 20);
+    assert.equal(await page.evaluate(() => rc.BoxHold), 500);
+    await page.evaluate(() => hot("F11"));
+    assert.equal(await page.evaluate(() => lastRoute.Running), false);
+    console.log("Shuttle mode, samples, settings, start and stop OK");
     await page.uncheck("#routeOn");
     assert.deepEqual(errors, []);
     console.log(
