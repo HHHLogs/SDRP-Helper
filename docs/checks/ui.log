@@ -1,4 +1,5 @@
-Idle 3s, renderer task ms: 0.85 JS heap MiB: 5.85
+Idle 3s, renderer task ms: 3.69 JS heap MiB: 5.97
 Live module bridge, samples, homes, sessions and rewards OK
+Auto Route landmark selection, cancel and recalibration OK
 Auto Route record, save, playback, settings, command and panic OK
 UI OK dist/Simulator.html
