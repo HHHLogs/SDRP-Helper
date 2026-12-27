@@ -4,6 +4,7 @@ import "testing"
 
 func TestWindowsServicesMeter(t *testing.T) {
 	for s, want := range map[string]metrics{
+		"Render: 53 3/ s 4 8 msec PhysicsStep: 129. gms of RTT Dulu Ping 78 ms": {FPS: "53.3", RTT: "129.9", Ping: "78"},
 		"FPS: 144 Ping 36 ms": {FPS: "144", Ping: "36"},
 		"Render . . . . . . . : 53 . 3 / s (129, 9 m s of RTT)":                                                                    {FPS: "53.3", RTT: "129.9"},
 		"Physics......: 59.8/s 6.2 msec 33%\nPhysicsStep..: 2.9ms (7.8 steps, 129.9ms of RTT)\nRender.......: 53.3/s 4.8 msec 25%": {FPS: "53.3", RTT: "129.9"},
