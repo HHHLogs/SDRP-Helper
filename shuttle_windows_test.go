@@ -74,6 +74,26 @@ func TestRouteShuttleInput(t *testing.T) {
 	probePump(h)
 	w := walker{window: h, opts: walkOptions{Mode: "shuttle", Pause: 500, BoxHold: 500, CarHold: 120}, status: walkStatus{Running: true}}
 	defer w.stop("", "", false)
+	// Preview uses the actual foreground receiver and the same decision code.
+	w.tape.Width, w.tape.Height = walkSize(h)
+	w.opts.Inspect = "box"
+	for _, hit := range []sight{{}, {}, {x: 160, y: 80, score: 1, scale: 100, near: true}, {x: 160, y: 80, score: 1, scale: 100, near: true}} {
+		if why := w.onSight(new(plane), hit, false, time.Now()); why != "" || w.held != 0 || w.status.Presses != 0 || w.align.drag {
+			t.Fatal("input during preview", why)
+		}
+	}
+	w.drawGoal()
+	if goalHUD.overlay == 0 || call("IsWindowVisible", goalHUD.overlay) == 0 || !w.foreground() || call("GetWindowLongW", goalHUD.overlay, ^uintptr(19))&32 == 0 {
+		t.Fatal("marker visibility/focus")
+	}
+	w.shuttle.hit = sight{}
+	w.drawGoal()
+	if call("IsWindowVisible", goalHUD.overlay) != 0 {
+		t.Fatal("stale marker")
+	}
+	call("DestroyWindow", goalHUD.overlay)
+	goalHUD = hudWindow{}
+	w.opts.Inspect = ""
 	for i := 0; i < 7; i++ {
 		time.Sleep(time.Until(w.shuttle.next))
 		probePump(h)

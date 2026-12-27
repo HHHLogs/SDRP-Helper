@@ -4,6 +4,7 @@ import (
 	"image"
 	"math/rand"
 	"testing"
+	"time"
 )
 
 func paintGoal(f frame, x, y int, seed int64) {
@@ -44,7 +45,7 @@ func TestRouteShuttleLoop(t *testing.T) {
 	for cycle := 0; cycle < 3; cycle++ {
 		for _, car := range []bool{false, true} {
 			n := navigator{car: car}
-			if n.decide(sight{}).key != rightTurn {
+			if n.decide(sight{}).key != 0 || n.decide(sight{}).key != rightTurn {
 				t.Fatal("scan")
 			}
 			for _, step := range []struct {
@@ -68,7 +69,8 @@ func TestRouteShuttleLoop(t *testing.T) {
 }
 func TestRouteShuttleLimits(t *testing.T) {
 	var n navigator
-	for i := 0; i < 108; i++ {
+	n.decide(sight{})
+	for i := 0; i < maxScans; i++ {
 		if n.decide(sight{}).key != rightTurn {
 			t.Fatal(i)
 		}
@@ -77,10 +79,70 @@ func TestRouteShuttleLimits(t *testing.T) {
 		t.Fatal("unbounded search")
 	}
 	n = navigator{}
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 9; i++ {
 		n.decide(sight{x: 160, y: 90, score: 1})
 	}
 	if n.decide(sight{x: 160, y: 90, score: 1}).err == "" {
 		t.Fatal("stuck")
+	}
+}
+
+func TestRouteShuttleFeedback(t *testing.T) {
+	var n navigator
+	p := new(plane)
+	n.turnFrame = p
+	if n.checkTurn(p) != "" || n.frozen != 1 {
+		t.Fatal("missing fallback")
+	}
+	n.turnFrame = p
+	if n.checkTurn(p) == "" {
+		t.Fatal("unchanged camera")
+	}
+	q := new(plane)
+	for i := range q {
+		q[i] = 100
+	}
+	n.turnFrame = p
+	if n.checkTurn(q) != "" || n.frozen != 0 {
+		t.Fatal("changed scene")
+	}
+	now := time.Now()
+	n.plan(sight{}, now)
+	if n.plan(sight{}, now.Add(8*time.Second)).err == "" {
+		t.Fatal("timeout")
+	}
+	n = navigator{}
+	if n.decide(sight{ambiguous: true}).err == "" {
+		t.Fatal("ambiguous")
+	}
+	for i := 0; i < 8; i++ {
+		hit := sight{x: 160, y: 75, score: .9, scale: 100 + 10*i}
+		if m := n.decide(hit); m.key != 0 || m.err != "" {
+			t.Fatal("must confirm", m)
+		}
+		if m := n.decide(hit); m.key != forward || n.stuck != 0 {
+			t.Fatal("approach", m)
+		}
+	}
+}
+
+func TestRouteShuttleSelectGoal(t *testing.T) {
+	f := canvas()
+	paintGoal(f, 160, 80, 51)
+	paintGoal(f, 219, 65, 31)
+	near, _ := f.teachGoal(image.Pt(960, 480))
+	far, _ := f.teachGoal(image.Pt(219*6, 65*6))
+	if hit := f.scene().locateGoal(near, far); !hit.ambiguous || hit.score != 0 {
+		t.Fatal("competing targets", hit)
+	}
+	f = canvas()
+	paintGoal(f, 120, 80, 51)
+	if hit := f.scene().locateGoal(near, far); !hit.near || hit.x != 120 {
+		t.Fatal(hit)
+	}
+	f = canvas()
+	paintGoal(f, 158, 66, 31)
+	if hit := f.scene().locateGoal(near, far); hit.near || hit.x != 158 || hit.score < .99 {
+		t.Fatal(hit)
 	}
 }

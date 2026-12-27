@@ -8,6 +8,7 @@ import (
 
 type shuttleRun struct {
 	navigator
+	hit          sight
 	samples      marks
 	next         time.Time
 	purchases    int
@@ -15,12 +16,20 @@ type shuttleRun struct {
 }
 
 func (w *walker) startShuttle(o walkOptions) string {
-	for _, id := range []string{"boxFar", "boxNear", "carFar", "carNear"} {
+	ids := []string{"boxFar", "boxNear", "carFar", "carNear"}
+	switch o.Inspect {
+	case "box", "car":
+		ids = []string{o.Inspect + "Far", o.Inspect + "Near"}
+	case "":
+	default:
+		return "Неизвестная цель"
+	}
+	for _, id := range ids {
 		if !goalValid(learned[id]) {
-			return "Запомните обе цели издалека и вблизи"
+			return "Запомните цели издалека и вблизи"
 		}
 	}
-	if o.Confirm && !learned["received"].valid() {
+	if o.Inspect == "" && o.Confirm && !learned["received"].valid() {
 		return "Запомните уведомление о покупке"
 	}
 	if o.Pause < 100 || o.Pause > 10000 {
@@ -29,7 +38,7 @@ func (w *walker) startShuttle(o walkOptions) string {
 	if o.BoxHold < 60 || o.BoxHold > 5000 || o.CarHold < 60 || o.CarHold > 5000 {
 		return "Проверьте время удержания E и F"
 	}
-	w.shuttle = shuttleRun{samples: learned}
+	w.shuttle = shuttleRun{samples: learned, navigator: navigator{car: o.Inspect == "car"}}
 	return ""
 }
 
@@ -66,9 +75,10 @@ func (w *walker) shuttleTick(now time.Time) string {
 		}
 		return ""
 	}
-	if modifiersHeld() || walkMask(true) != 0 {
+	if w.opts.Inspect == "" && (modifiersHeld() || walkMask(true) != 0) {
 		return "Ручное управление · маршрут остановлен"
 	}
+	var scene *plane
 	var hit sight
 	var proof bool
 	result := readClient("shuttle", w.window, "", func(_ uintptr, f frame, _ [4]int32, _ func() bool) observation {
@@ -79,18 +89,52 @@ func (w *walker) shuttleTick(now time.Time) string {
 		if n.car {
 			id = "car"
 		}
-		scene := f.scene()
-		hit = scene.search(n.samples[id+"Near"], true)
-		if hit.score == 0 {
-			hit = scene.search(n.samples[id+"Far"], false)
-		}
+		scene = f.scene()
+		near := n.samples[id+"Near"]
+		n.nearY = near.Y
+		hit = scene.locateGoal(near, n.samples[id+"Far"])
 		proof = n.samples["received"].same(f.center())
 		return observation{}
 	})
 	if result.Error != "" {
 		return result.Error
 	}
-	m := n.decide(hit)
+	if scene == nil {
+		return "Не удалось прочитать кадр"
+	}
+	return w.onSight(scene, hit, proof, time.Now())
+}
+func (w *walker) onSight(scene *plane, hit sight, proof bool, now time.Time) string {
+	n := &w.shuttle
+	n.hit = hit
+	name := "Ящик"
+	if n.car {
+		name = "Машина"
+	}
+	w.status.Target = name + " · нет совпадения"
+	if hit.ambiguous {
+		w.status.Target = name + " · несколько совпадений"
+	}
+	if hit.score > 0 {
+		distance := "в пути"
+		if hit.near {
+			distance = "вблизи"
+		}
+		w.status.Target = fmt.Sprintf("%s · %.0f%% · %s", name, 100*hit.score, distance)
+	}
+	if w.opts.Inspect != "" {
+		w.status.Stage = "Проверка · " + name
+		if hit.score == 0 {
+			w.status.Stage = w.status.Target
+		}
+		w.status.Percent = int(hit.score*100 + .5)
+		n.next = now.Add(160 * time.Millisecond)
+		return ""
+	}
+	if reason := n.checkTurn(scene); reason != "" {
+		return reason
+	}
+	m := n.plan(hit, now)
 	if m.err != "" {
 		return m.err
 	}
@@ -127,12 +171,15 @@ func (w *walker) shuttleTick(now time.Time) string {
 		w.status.Stage = fmt.Sprintf("Удерживаю E · %d/6", n.purchases+1)
 		w.status.Percent = 25 + n.purchases*5
 	}
-	if hit.score == 0 && (n.scans == 36 || n.scans == 72) {
-		dy := 18
-		if n.scans == 72 {
-			dy = -36
+	if m.key == leftTurn || m.key == rightTurn {
+		n.turnFrame = scene
+		if n.frozen == 1 {
+			dx := max(3, m.ms/4)
+			if m.key == leftTurn {
+				dx = -dx
+			}
+			return w.turnCamera(dx, 0, now)
 		}
-		return w.turnCamera(0, dy, now)
 	}
 	if reason := w.apply(walkStep{Mask: m.key}); reason != "" {
 		return reason
@@ -152,6 +199,8 @@ func (w *walker) finishPress(now time.Time) {
 	}
 	if n.purchases == 6 {
 		n.navigator = navigator{car: true}
+		n.hit = sight{}
+		w.status.Target = ""
 		w.status.Stage += " · к машине"
 	}
 }

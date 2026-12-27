@@ -537,6 +537,13 @@ async function run() {
       "F5",
       "boxFar",
     ]);
+    for (const goal of ["box", "car"]) {
+      await page.selectOption("#inspectGoal", goal);
+      await page.evaluate(() => hot("F11"));
+      assert.equal(await page.evaluate(() => rc.Inspect), goal);
+      await page.evaluate(() => hot("F11"));
+    }
+    await page.selectOption("#inspectGoal", "");
     await page.check("[name=Confirm]");
     assert.ok(await page.isVisible("[data-sample=received]"));
     await page.locator("#route").screenshot({

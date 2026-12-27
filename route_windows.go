@@ -148,6 +148,7 @@ func (w *walker) stop(stage, reason string, success bool) {
 		success = false
 		w.apply(walkStep{})
 	}
+	w.status.Target = ""
 	w.status.Running = false
 	w.status.Loading = false
 	w.cargo = routeCargo{}
@@ -330,6 +331,9 @@ func (w *walker) toggle(key, raw string) string {
 		}
 		selected = walkTape{Name: o.Name, Width: width, Height: height}
 		stage = "Ищу ящик"
+		if o.Inspect != "" {
+			stage = "Проверка без движения"
+		}
 	} else if o.Mode == "record" {
 		if selected.Name != "" || len(w.tapes) >= 20 {
 			return "Имя занято или сохранено 20 маршрутов"
@@ -434,6 +438,7 @@ func bindRoute(dir string) func() {
 			w.status.Error = reason
 			w.status.Success = false
 		}
+		w.drawGoal()
 		s := w.status
 		s.Draft = w.draft.Name
 		for _, t := range w.tapes {
@@ -441,5 +446,5 @@ func bindRoute(dir string) func() {
 		}
 		return s
 	})
-	return func() { w.Lock(); defer w.Unlock(); w.stop("Выход", "", false) }
+	return func() { w.Lock(); defer w.Unlock(); w.stop("Выход", "", false); goalHUD.clear() }
 }

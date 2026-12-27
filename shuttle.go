@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"math"
+	"time"
 )
 
 // The search plane is independent of desktop pixels. Each sample averages
@@ -56,9 +57,9 @@ func goalValid(m mark) bool {
 }
 
 type sight struct {
-	x, y, scale int
-	score       float64
-	near        bool
+	x, y, scale                  int
+	score                        float64
+	near, closeSample, ambiguous bool
 }
 type stencil struct {
 	offset, value [225]int
@@ -124,7 +125,7 @@ func (p *plane) search(m mark, close bool) sight {
 				if score < .71 {
 					continue
 				}
-				candidate := sight{x, y, scale, score, close && scale >= 100 && score >= .84 && abs(y-m.Y) <= 12}
+				candidate := sight{x: x, y: y, scale: scale, score: score, closeSample: close, near: close && scale >= 100 && score >= .84 && abs(y-m.Y) <= 12}
 				separate := abs(best.x-x) > 12 || abs(best.y-y) > 12
 				if score > best.score {
 					if separate {
@@ -138,16 +139,77 @@ func (p *plane) search(m mark, close bool) sight {
 		}
 	}
 	if best.score-alt.score < .055 {
-		return sight{}
+		return sight{ambiguous: best.score > 0}
 	}
 	return best
 }
 
-type navigator struct {
-	car                        bool
-	scans, steps, turns, stuck int
-	previous                   sight
+// Compare the same physical detail across scales. Never pick a winner
+// between equally plausible targets at different screen positions.
+func (p *plane) locateGoal(near, far mark) sight {
+	a, b := p.search(near, true), p.search(far, false)
+	if a.score == 0 && b.score == 0 {
+		return sight{ambiguous: a.ambiguous || b.ambiguous}
+	}
+	if a.score != 0 && b.score != 0 {
+		if abs(a.x-b.x)+abs(a.y-b.y) > 20 && math.Abs(a.score-b.score) < .07 {
+			return sight{ambiguous: true}
+		}
+		if a.near && a.score+.05 >= b.score {
+			return a
+		}
+	}
+	if a.score >= b.score {
+		return a
+	}
+	return b
 }
+
+func (p *plane) changed(other *plane) bool {
+	// Ignore the HUD, reticle and player. Require changes across the scene.
+	changes := 0
+	for y := 28; y < 150; y += 4 {
+		for x := 28; x < 292; x += 4 {
+			if x > 122 && x < 198 {
+				continue
+			}
+			i := y*planeW + x
+			if abs(int(p[i])-int(other[i])) > 14 {
+				changes++
+			}
+		}
+	}
+	return changes >= 90
+}
+
+const maxScans = 16
+
+type navigator struct {
+	car                                          bool
+	scans, steps, turns, stuck, misses, unstable int
+	previous, beforeStep                         sight
+	searchStart                                  time.Time
+	turnFrame                                    *plane
+	frozen                                       int
+	nearY                                        int
+}
+
+func (n *navigator) checkTurn(scene *plane) string {
+	if n.turnFrame == nil {
+		return ""
+	}
+	if scene.changed(n.turnFrame) {
+		n.frozen = 0
+	} else {
+		n.frozen++
+	}
+	n.turnFrame = nil
+	if n.frozen >= 2 {
+		return "Камера не реагирует · поиск остановлен"
+	}
+	return ""
+}
+
 type motion struct {
 	key        uint16
 	ms         int
@@ -162,28 +224,45 @@ const (
 	rightTurn = 1 << 9
 )
 
-func (n *navigator) decide(hit sight) motion {
+func (n *navigator) decide(hit sight) motion { return n.plan(hit, time.Now()) }
+func (n *navigator) plan(hit sight, now time.Time) motion {
 	name, where := "ящик", "к ящику"
 	if n.car {
 		name, where = "машину", "к машине"
 	}
+	if hit.ambiguous {
+		return motion{err: "Несколько совпадений · уточните образец"}
+	}
 	if hit.score == 0 {
 		n.previous = sight{}
-		n.scans++
-		if n.scans > 108 {
+		n.misses++
+		if n.searchStart.IsZero() {
+			n.searchStart = now
+		}
+		if n.scans >= maxScans || now.Sub(n.searchStart) >= 8*time.Second {
 			return motion{err: "Не вижу " + name + " · поиск остановлен"}
 		}
-		return motion{key: rightTurn, ms: 120, stage: "Ищу " + name}
+		if n.misses == 1 {
+			return motion{stage: "Ищу " + name}
+		}
+		n.scans++
+		return motion{key: rightTurn, ms: 115, stage: "Ищу " + name}
 	}
 	prev := n.previous
 	n.previous = hit
-	dx := hit.x - planeW/2
 	if prev.score == 0 || abs(prev.x-hit.x) > 4 || abs(prev.y-hit.y) > 5 || prev.near != hit.near {
+		n.unstable++
+		if n.unstable > 16 {
+			return motion{err: "Цель нестабильна · обновите образец"}
+		}
 		return motion{stage: "Проверяю цель"}
 	}
+	n.unstable, n.misses = 0, 0
+	n.searchStart = time.Time{}
+	dx := hit.x - planeW/2
 	if abs(dx) > 12 {
 		n.turns++
-		if n.turns > 24 {
+		if n.turns > 10 {
 			return motion{err: "Не удаётся повернуться к цели"}
 		}
 		n.previous = sight{}
@@ -191,7 +270,7 @@ func (n *navigator) decide(hit sight) motion {
 		if dx < 0 {
 			key = leftTurn
 		}
-		return motion{key: key, ms: min(130, 14+abs(dx)), stage: "Поворачиваю " + where}
+		return motion{key: key, ms: min(90, 12+abs(dx)/2), stage: "Поворачиваю " + where}
 	}
 	if hit.near {
 		if !n.car {
@@ -199,14 +278,27 @@ func (n *navigator) decide(hit sight) motion {
 		}
 		return motion{key: interact, ms: 120, stage: "Взаимодействие · F"}
 	}
-	if prev.scale == hit.scale && abs(prev.y-hit.y) < 2 {
-		n.stuck++
-	} else {
-		n.stuck = 0
+	// Only compare confirmed observations separated by a W pulse.
+	if p := n.beforeStep; p.score != 0 {
+		closer := hit.closeSample && !p.closeSample || hit.closeSample == p.closeSample && hit.scale > p.scale
+		if n.nearY > 0 && abs(hit.y-n.nearY)+2 <= abs(p.y-n.nearY) {
+			closer = true
+		}
+		if closer {
+			n.stuck = 0
+		} else {
+			n.stuck++
+		}
 	}
-	if n.stuck >= 5 || n.steps >= 50 {
+	if n.stuck >= 4 || n.steps >= 50 {
 		return motion{err: "Нет продвижения · проверьте путь"}
 	}
 	n.steps++
-	return motion{key: forward, ms: 240, stage: "Иду " + where}
+	n.beforeStep = hit
+	n.previous = sight{}
+	ms := 230
+	if hit.closeSample {
+		ms = 110
+	}
+	return motion{key: forward, ms: ms, stage: "Иду " + where}
 }
