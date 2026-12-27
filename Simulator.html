@@ -1278,7 +1278,7 @@ pre {
 }
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.23</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.24</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="onboard" hidden></section><section id="choose" hidden>
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -1446,10 +1446,11 @@ function settings(raw = {}) {
   p.samples = { ...raw?.samples };
   for (const id of ["fuel", "garage", "storage"])
     p[id].execute = raw?.[id]?.execute === true;
-  p.fuel.goal = Math.max(
-    1,
-    Math.min(100, Math.round(Number(raw?.fuel?.goal) || 90)),
-  );
+  p.fuel.singleHold = true;
+  p.fuel.goal =
+    !raw?.fuel?.singleHold && raw?.fuel?.goal === 90
+      ? 100
+      : Math.max(1, Math.min(100, Math.round(Number(raw?.fuel?.goal) || 100)));
   p.system = { record: true, ...raw?.system };
   p.fuel.manual = raw?.fuel?.manual === true;
   p.garage.cars = Array.isArray(raw?.garage?.cars)
@@ -2637,6 +2638,14 @@ window.toggleOwned = (i) => {
   runWidgets();
   if (currentTab === "widgets") widgets($("content"));
 };
+let editWidgets = false;
+window.saveWidgetPosition = (index, x, y) => {
+  const a = p.widgets.positions || [-1, -1, -1, -1];
+  a.splice(2 * index, 2, x, y);
+  p.widgets.positions = a;
+  save();
+  runWidgets();
+};
 function widgets(c) {
   c.innerHTML = `<h2>Виджеты в игре</h2><p>Две панели над активным окном Roblox. Включите нужные показатели отдельно.</p>
  <div class="widget-options">${Object.entries(widgetLabels)
@@ -2648,7 +2657,17 @@ function widgets(c) {
  <div class="line"><strong>${ownedNames()}</strong><button id="addOwned" class="accent" aria-label="Изменить имущество">+</button></div>
  <div id="ownedList" hidden><div class="buttons">${ownedTypes.map((v, i) => `<button data-owned="${i}" aria-pressed="${!!(p.widgets.mask & (1 << i))}">${p.widgets.mask & (1 << i) ? "✓ " : "+ "}${v}</button>`).join("")}</div></div>
  <p>Отметьте купленное жильё здесь или кнопкой + в игре. Повторный выбор снимает отметку.</p>
- <small>Откройте статистику Roblox слева. Helper читает Render и Ping через распознавание текста Windows. Если виден только RTT, он подписан отдельно. Прочерк означает, что данных нет.</small>`;
+ <div class="line"><label class="option"><input class="switch" type="checkbox" id="moveWidgets" ${editWidgets ? "checked" : ""}>Перетаскивать в игре</label><button id="resetWidgets">Вернуть наверх</button></div>
+ <small>После перемещения выключите перетаскивание для пропуска кликов. Откройте статистику Roblox слева. Helper читает Render и Ping через распознавание текста Windows. Если виден только RTT, он подписан отдельно. Прочерк означает, что данных нет.</small>`;
+  $("moveWidgets").onchange = (e) => {
+    editWidgets = e.target.checked;
+    runWidgets();
+  };
+  $("resetWidgets").onclick = () => {
+    delete p.widgets.positions;
+    save();
+    runWidgets();
+  };
   $("addOwned").onclick = () => {
     $("ownedList").hidden = !$("ownedList").hidden;
   };
@@ -2675,14 +2694,39 @@ function widgetImage(text, width = 312) {
   ctx.beginPath();
   ctx.roundRect(0, 0, c.width, c.height, 10);
   ctx.fill();
-  if (!plus) {
-    ctx.fillStyle = "#ff334b";
-    ctx.fillRect(9, 13, 3, 18);
-  }
   ctx.fillStyle = "white";
-  ctx.font = plus ? "22px Segoe UI" : "600 14px Segoe UI";
-  ctx.textAlign = plus ? "center" : "left";
-  ctx.fillText(text, plus ? 16 : 22, plus ? 23 : 27, plus ? 30 : width - 32);
+  if (plus) {
+    ctx.font = "22px Segoe UI";
+    ctx.textAlign = "center";
+    ctx.fillText("+", 16, 23);
+  } else {
+    if (editWidgets) {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ff4056";
+      ctx.stroke();
+    }
+    const items = text.split("    ·    ");
+    const step = (width - (width === 312 ? 42 : 4)) / items.length;
+    items.forEach((label, i) => {
+      const path =
+        width === 312
+          ? "M2 10L11 2L20 10M5 8V19H17V8M9 19V13H13V19"
+          : label.startsWith("FPS")
+            ? "M2 4H20V16H2ZM11 16V20M7 20H15M5 12L9 8L12 11L16 7"
+            : label.startsWith("Сессия")
+              ? "M20 11A9 9 0 1 1 2 11A9 9 0 1 1 20 11M11 6V11L15 13"
+              : "M3 18V16M8 18V12M13 18V8M18 18V4";
+      ctx.save();
+      ctx.translate(10 + step * i, 11);
+      ctx.strokeStyle = "#ff455d";
+      ctx.lineJoin = ctx.lineCap = "round";
+      ctx.lineWidth = 2;
+      ctx.stroke(new Path2D(path));
+      ctx.font = "600 14px Segoe UI";
+      ctx.fillText(label, 28, 16, step - 41);
+      ctx.restore();
+    });
+  }
   return c.toDataURL().split(",")[1];
 }
 function widgetText(w, m, s) {
@@ -2706,7 +2750,7 @@ function runWidgets() {
   const gen = ++widgetGeneration;
   if (widgetJob) clock.clear(widgetJob);
   const w = p.widgets;
-  const hide = () => sdWidgets("", "", "", 0);
+  const hide = () => sdWidgets("", "", "", 0, false, []);
   if (!Object.keys(widgetLabels).some((k) => w[k])) return hide();
   let last = "";
   async function poll() {
@@ -2724,6 +2768,8 @@ function runWidgets() {
             w.owned ? widgetImage(ownedNames()) : "",
             w.owned ? widgetImage("+", 32) : "",
             w.mask,
+            editWidgets,
+            w.positions || [],
           );
         else await hide();
         last = key;
@@ -2739,7 +2785,7 @@ function runWidgets() {
   }
   poll();
 }
-</script><script>// Only a physical hotkey can arm the native runner. Calibration uses a
+</script><script>// Manual actions require a physical hotkey. Calibration uses a
 // temporary hotkey and never sends mouse input.
 let learning = null,
   rewardJob = null;
@@ -2773,6 +2819,7 @@ async function learnNow() {
     const err = await sdLearn(key, id);
     if (!err) {
       p.samples[id] = true;
+      if (id === "garage") watchGarage(true);
       save();
       for (const b of document.querySelectorAll("[data-sample]"))
         if (b.dataset.sample === id && !b.textContent.endsWith("✓"))
@@ -2796,7 +2843,7 @@ function liveOptions(id) {
         "<small>По полосе бака. Расходуется игровая валюта, цена неизвестна.</small>"
       : id === "garage"
         ? sampleButton(id, "Запомнить машину") +
-          "<small>Выберите машину со Spawn и наведите на её карточку в первых трёх рядах. При запуске оставьте карточку видимой.</small>"
+          "<small>Выберите машину со Spawn и наведите на её карточку в первых трёх рядах. Закройте гараж. При следующем открытии Helper сам выберет видимую карточку и нажмёт Spawn без бинда.</small>"
         : opt("quantity", "Количество", 1, 12) +
           `<label>Направление<select id="direction"><option>В шкаф</option><option ${p.storage.out ? "selected" : ""}>В рюкзак</option></select></label>` +
           sampleButton(id, "Запомнить предмет") +
@@ -2889,6 +2936,56 @@ async function refreshHomes() {
     if (select) select.selectedIndex = x.state;
   });
   drawHomes();
+}
+
+let garageTimer,
+  garageWatching = false,
+  garageGeneration = 0;
+function watchGarage(skip = false) {
+  if (!window.sdGarage) return;
+  const enabled = !!(
+    app.observe &&
+    app.role === "civil" &&
+    p.player &&
+    p.garage.enabled &&
+    p.garage.execute &&
+    p.samples.garage
+  );
+  if (!skip && enabled === garageWatching) return;
+  garageWatching = enabled;
+  const gen = ++garageGeneration;
+  if (garageTimer) clock.clear(garageTimer);
+  if (skip || !enabled) sdGarage(skip ? "skip" : "off");
+  if (!enabled) return;
+  const m = app.mods.garage;
+  async function poll() {
+    if (gen !== garageGeneration) return;
+    try {
+      if (
+        !learning &&
+        !capture &&
+        !rewardJob &&
+        !lastRoute?.Running &&
+        !Object.values(app.mods).some(active)
+      ) {
+        const r = await sdGarage("poll");
+        if (gen !== garageGeneration || active(m)) return;
+        const note = r.Error || r.State;
+        if (note && note !== m.note)
+          m.update(
+            r.Error ? "Stopped" : r.Done ? "Completed" : "Standby",
+            note,
+            true,
+          );
+      }
+    } catch {
+      if (gen === garageGeneration && m.state !== "Error")
+        m.update("Error", "Гараж недоступен", true);
+    } finally {
+      if (gen === garageGeneration) garageTimer = clock.set(420, poll);
+    }
+  }
+  garageTimer = clock.set(420, poll);
 }
 </script><script>let routeTimer,
   routeEpoch = 0,
@@ -3427,6 +3524,13 @@ function cancelCapture() {
   capture = null;
 }
 window.hot = (key) => {
+  if (key === p.panic && garageWatching) {
+    p.garage.enabled = false;
+    $("garage").querySelector(".head input").checked = false;
+    watchGarage();
+    save();
+    sync();
+  }
   if (learning?.id === "routeView") {
     if (key === learning.key && !capture) {
       const target = learning;
@@ -3692,6 +3796,7 @@ function card(id) {
  ${actionPicker(id)}<div class="scene" hidden></div></article>`;
 }
 function updateMode() {
+  watchGarage();
   if (!app.observe) return;
   const enabled = Object.values(app.mods).some(
     (m) => m.action || (m.cfg.enabled && m.cfg.execute),
@@ -3712,6 +3817,7 @@ function select(role, live = false) {
   $("choose").hidden = !!role;
   $("desk").hidden = !role;
   if (!role) {
+    watchGarage();
     $("desk").replaceChildren();
     return;
   }
@@ -3730,7 +3836,7 @@ function select(role, live = false) {
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "F2–F4 · раскройте карточку и включите «Выполнять в игре». Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
+          "Гараж с сохранённой машиной работает без бинда. Для F2–F4 раскройте карточку и включите «Выполнять в игре». Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;
@@ -3829,7 +3935,13 @@ function select(role, live = false) {
       sync();
       save();
       if (m.cfg.enabled && m.cfg.notify)
-        hud(id, "Ожидание · " + m.cfg.bind, "Standby");
+        hud(
+          id,
+          id === "garage" && garageWatching
+            ? "Жду открытия гаража"
+            : "Ожидание · " + m.cfg.bind,
+          "Standby",
+        );
     };
     render(m);
   }
