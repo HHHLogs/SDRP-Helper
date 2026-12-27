@@ -1278,7 +1278,7 @@ pre {
 }
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.24</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.25</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="onboard" hidden></section><section id="choose" hidden>
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -3008,6 +3008,7 @@ function routeOptions(raw = {}) {
       raw.playerVersion && ["play", "shuttle"].includes(raw.Mode)
         ? raw.Mode
         : "record",
+    Inspect: ["box", "car"].includes(raw.Inspect) ? raw.Inspect : "",
     Confirm: !!raw.Confirm,
     Pause: raw.Pause || 500,
     BoxHold: raw.BoxHold || 500,
@@ -3143,6 +3144,7 @@ async function routeAction(action, key) {
   $("routeInput").textContent = s.Presses
     ? "Нажатий отправлено через Windows · " + s.Presses
     : "";
+  $("routeTarget").textContent = s.Target || "";
   $("routeBar").style.width = (s.Percent || 0) + "%";
   $("routeSettings").disabled = !!s.Running;
   const routes = JSON.stringify(s.Routes || []);
@@ -3196,8 +3198,9 @@ async function routeAction(action, key) {
   lastRoute = s;
   markLabel();
   if (r.enabled)
-    routeTimer = clock.set(s.Loading ? 150 : s.Running ? 300 : 1000, () =>
-      routeAction("status"),
+    routeTimer = clock.set(
+      s.Loading ? 150 : s.Running ? (r.Mode === "shuttle" ? 125 : 300) : 1000,
+      () => routeAction("status"),
     );
 }
 function routeFields() {
@@ -3214,9 +3217,13 @@ function routeFields() {
   $("routeLoops").hidden = shuttle || (recording && !p.route.AutoLoad);
   $("routeDelete").hidden = shuttle || recording || !p.route.Name;
   $("routeHint").textContent = shuttle
-    ? "Запуск и остановка · " +
-      p.route.bind +
-      ". Свободный путь, пешком. Загрузка F8 подключается автоматически. Используйте только с разрешения игры."
+    ? p.route.Inspect
+      ? "Проверка без движения и нажатий · " +
+        p.route.bind +
+        " для запуска и остановки. Для прохода выберите «Полный цикл»."
+      : "Запуск и остановка · " +
+        p.route.bind +
+        ". Свободный путь, пешком. Загрузка F8 подключается автоматически. Используйте только с разрешения игры."
     : p.route.AutoLoad
       ? "Закончите путь у машины с открытым отсеком. После сохранения и каждого прохода Helper запустит загрузку. При нехватке коробок повторит путь до лимита."
       : recording
@@ -3235,7 +3242,7 @@ function mountRoute() {
  <button class="expand" aria-label="Параметры">${svg("down")}</button></div>
  <div class="drawer"><div><div class="routeBody"><div class="line"><b id="routeStage">Ожидание</b><span id="routeMeta"></span></div>
  <div class="bar"><div id="routeBar" style="width:0%"></div></div>
- <small id="routeInput"></small><fieldset id="routeSettings">
+ <strong id="routeTarget"></strong><small id="routeInput"></small><fieldset id="routeSettings">
  <label>Режим<select name="Mode" id="routeMode"><option value="play">Воспроизведение</option><option value="record">Запись</option><option value="shuttle">Ящик ↔ Машина</option></select></label>
  <label id="routePlay">Маршрут<select name="Name" id="routeSelect"><option value="">Выберите запись</option></select></label>
  <label id="routeRecord">Название<input name="title" maxlength="32" placeholder="Мой маршрут" value="${esc(r.title)}"></label>
@@ -3243,6 +3250,8 @@ function mountRoute() {
  <div id="routeLoops">${num("Repeat", "Повторений", 1, 50)}</div>${num("Limit", "Лимит, с", 10, 3600)}
  <div id="shuttleSetup" hidden>
  <p>Нажмите кнопку, наведите мышь на заметную деталь в Roblox и подтвердите показанным биндом. Снимите каждую цель с другого конца пути и рядом, когда доступны E у ящика и F у машины.</p>
+ <label>Действие<select name="Inspect" id="inspectGoal"><option value="">Полный цикл</option><option value="box" ${r.Inspect === "box" ? "selected" : ""}>Проверить ящик</option><option value="car" ${r.Inspect === "car" ? "selected" : ""}>Проверить машину</option></select></label>
+ <small>Проверка только подсвечивает цель. Жёлтая рамка — цель найдена, зелёная — вблизи. Полоска показывает сходство с образцом.</small>
  <div class="shuttleCards">
  ${[
    ["box", "Ящик", "cargo", "E"],
