@@ -55,3 +55,71 @@ func TestRouteWalkScanCodes(t *testing.T) {
 		}
 	}
 }
+
+func TestRouteCameraInput(t *testing.T) {
+	if os.Getenv("SD_CLICK_TEST") != "1" {
+		t.Skip("interactive desktop")
+	}
+	defer physicalPixels()()
+	h := call("CreateWindowExW", 0x80, uintptr(unsafe.Pointer(wide("STATIC"))), 0, 0x80c00100, 80, 80, 500, 340, 0, 0, 0, 0)
+	if h == 0 {
+		t.Fatal("window")
+	}
+	defer call("DestroyWindow", h)
+	call("ShowWindow", h, 5)
+	call("SetForegroundWindow", h)
+	call("UpdateWindow", h)
+	probePump(h)
+	w := walker{window: h, align: alignment{active: true}}
+	defer w.stop("", "", false)
+	if reason := w.turnCamera(6, -4, time.Now()); reason != "" {
+		t.Fatal(reason)
+	}
+	var down, up bool
+	moves := 0
+	var m winMessage
+	for i := 0; i < 7; i++ {
+		time.Sleep(35 * time.Millisecond)
+		for call("PeekMessageW", uintptr(unsafe.Pointer(&m)), h, 0x200, 0x209, 1) != 0 {
+			switch m.message {
+			case 0x204:
+				down = true
+			case 0x200:
+				if down && !up && m.wparam&2 != 0 {
+					moves++
+				}
+			case 0x205:
+				up = true
+			}
+		}
+		if w.align.drag {
+			if reason := w.cameraTick(w.align.next); reason != "" {
+				t.Fatal(reason)
+			}
+		}
+	}
+	if !down || !up || moves < 2 || walkDown(2) {
+		t.Fatalf("RMB down=%v moves=%d up=%v", down, moves, up)
+	}
+	if reason := w.turnCamera(6, -4, time.Now()); reason != "" {
+		t.Fatal(reason)
+	}
+	w.stop("", "", false)
+	time.Sleep(50 * time.Millisecond)
+	if walkDown(2) {
+		t.Fatal("stuck RMB")
+	}
+	w.align = alignment{dx: -6, unchanged: 1}
+	if reason := w.turnCamera(-6, 0, time.Now()); reason != "" {
+		t.Fatal(reason)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if !walkDown(37) {
+		t.Fatal("no fallback")
+	}
+	w.stop("", "", false)
+	time.Sleep(50 * time.Millisecond)
+	if walkDown(37) {
+		t.Fatal("stuck arrow")
+	}
+}

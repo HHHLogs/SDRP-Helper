@@ -8,7 +8,7 @@ import (
 func TestRouteCamera(t *testing.T) {
 	ref := make([]byte, viewW*viewH)
 	rand.New(rand.NewSource(7)).Read(ref)
-	for _, d := range [][2]int{{0, 0}, {12, 3}, {-10, -6}, {1, -1}} {
+	for _, d := range [][2]int{{0, 0}, {12, 3}, {-10, -6}, {1, -1}, {32, 0}, {-30, 4}, {0, 15}} {
 		cur := make([]byte, len(ref))
 		for y := 0; y < viewH; y++ {
 			for x := 0; x < viewW; x++ {

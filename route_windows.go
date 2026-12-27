@@ -135,6 +135,12 @@ func (w *walker) stop(stage, reason string, success bool) {
 		close(w.run)
 		w.run = nil
 	}
+	if err := w.releaseCamera(); err != "" {
+		reason = err
+		success = false
+		w.releaseCamera()
+	}
+	w.align = alignment{}
 	if err := w.apply(walkStep{}); err != "" {
 		reason = err
 		success = false
@@ -155,7 +161,7 @@ func (w *walker) tick(ms int) {
 		w.stop("Стоп", "Фокус или размер окна изменился", false)
 		return
 	}
-	if walkDown(13) || walkDown(191) || walkDown(27) || walkDown(2) {
+	if walkDown(13) || walkDown(191) || walkDown(27) || (walkDown(2) && !w.align.drag) {
 		w.stop("Стоп", "Чат, меню или поворот мышью", false)
 		return
 	}
@@ -202,7 +208,9 @@ func (w *walker) tick(ms int) {
 		return
 	}
 	if w.align.active {
-		w.alignStep()
+		if err := w.cameraTick(time.Now()); err != "" {
+			w.stop("Стоп", err, false)
+		}
 		return
 	}
 	previous := w.replay.cycles

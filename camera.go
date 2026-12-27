@@ -29,12 +29,13 @@ func cameraOffset(ref, cur []byte) (int, int, bool) {
 	}
 	best, second := 0., 0.
 	bx, by := 0, 0
-	var scores [25][49]float64
-	for dy := -12; dy <= 12; dy++ {
-		for dx := -24; dx <= 24; dx++ {
+	const sx, sy = 36, 16
+	var scores [sy*2 + 1][sx*2 + 1]float64
+	for dy := -sy; dy <= sy; dy++ {
+		for dx := -sx; dx <= sx; dx++ {
 			var n, a, b, aa, bb, ab int64
 			for y := 12; y < 60; y += 2 {
-				for x := 22; x < 106; x += 2 {
+				for x := 10; x < 118; x += 2 {
 					u, v := x+dx, y+dy
 					if u < 9 || u >= 119 || v < 9 || v >= 63 || x > 51 && x < 77 && y > 22 || u > 51 && u < 77 && v > 22 {
 						continue
@@ -53,7 +54,7 @@ func cameraOffset(ref, cur []byte) (int, int, bool) {
 				continue
 			}
 			score := float64(n*ab-a*b) / math.Sqrt(float64(va)*float64(vb))
-			scores[dy+12][dx+24] = score
+			scores[dy+sy][dx+sx] = score
 			if score > best {
 				best, bx, by = score, dx, dy
 			}
@@ -61,7 +62,7 @@ func cameraOffset(ref, cur []byte) (int, int, bool) {
 	}
 	for y, row := range scores {
 		for x, s := range row {
-			if abs(x-24-bx) > 2 || abs(y-12-by) > 2 {
+			if abs(x-sx-bx) > 2 || abs(y-sy-by) > 2 {
 				second = max(s, second)
 			}
 		}
