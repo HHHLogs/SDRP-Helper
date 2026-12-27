@@ -94,6 +94,17 @@ async function run() {
       ),
       "FPS  53.3    ·    RTT  129.9 мс    ·    Сессия  00:01:01",
     );
+    await page.check("#moveWidgets");
+    assert.deepEqual(
+      await page.evaluate(() => {
+        saveWidgetPosition(1, 8700, 3500);
+        return settings(JSON.parse(JSON.stringify(p))).widgets.positions;
+      }),
+      [-1, -1, 8700, 3500],
+    );
+    await click("#resetWidgets");
+    await page.uncheck("#moveWidgets");
+    assert.equal(await page.evaluate(() => p.widgets.positions), undefined);
     await page.locator("#hub").screenshot({ path: "dist/widgets.png" });
     await click("[data-tab=homes]");
     await page.fill("#newHome input", "Test house");
@@ -229,6 +240,11 @@ async function run() {
     await page.addInitScript(() => {
       const timeouts = new Map();
       window.ops = [];
+      window.garageOps = [];
+      window.sdGarage = async (action) => {
+        garageOps.push(action);
+        return { State: "Гараж открыт" };
+      };
       window.sdLive = async (...args) => {
         window.ops.push(args);
         return args[2]
@@ -426,6 +442,11 @@ async function run() {
       "F5",
       "garage",
     ]);
+    await page.check("#garage [name=execute]");
+    await page.check("#garage .head input");
+    await page.waitForFunction(() => garageOps.includes("poll"));
+    await page.uncheck("#garage .head input");
+    assert.equal(await page.evaluate(() => garageOps.at(-1)), "off");
     await page.evaluate(async () => {
       p.system.houses = true;
       p.properties = [{ name: "test", state: 0 }];

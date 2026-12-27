@@ -28,13 +28,32 @@ func TestWindowsClickHoldDrag(t *testing.T) {
 	probePump(h)
 	var rect [4]int32
 	call("GetClientRect", h, uintptr(unsafe.Pointer(&rect)))
+	f := canvas()
+	f.paint(948, 734, 16, 28, snow)
+	f.paint(867, 778, 186, 14, snow)
+	f.paint(867, 778, 46, 14, grass)
+	pos := image.Pt(50, 60)
+	ticks := 0
+	reasonPump := pressTarget(h, target{point: pos}, func() string {
+		return holdPump(make(chan struct{}), h, rect, pos, layout{f, 960, 785, 1}, func() bool {
+			ticks++
+			if ticks == 8 {
+				f.paint(867, 778, 186, 14, grass)
+			}
+			return true
+		}, 25, 100, time.Now().Add(3*time.Second))
+	})
+	if reasonPump != "" || ticks != 8 || walkDown(1) {
+		t.Fatalf("pump %s %d", reasonPump, ticks)
+	}
+	probePump(h)
 	step := liveStep{from: image.Pt(50, 60), to: image.Pt(220, 110)}
 	reason := pressTarget(h, target{point: step.from}, func() string {
 		time.Sleep(60 * time.Millisecond)
 		if call("GetAsyncKeyState", 1)&0x8000 == 0 {
 			return "button not held"
 		}
-		return liveHold(h, rect, step, &liveRun{id: "storage"}, frame{}, nil)
+		return liveHold(h, rect, step)
 	})
 	if reason != "" {
 		t.Fatal(reason)
@@ -45,5 +64,18 @@ func TestWindowsClickHoldDrag(t *testing.T) {
 	call("ClientToScreen", h, uintptr(unsafe.Pointer(&dest)))
 	if !cursorAt(dest) || call("GetAsyncKeyState", 1)&0x8000 != 0 {
 		t.Fatal("drag/release failed")
+	}
+}
+
+func TestWindowsServicesWidgetPlacement(t *testing.T) {
+	for _, r := range []int32{0, 480, 1440, 3440} {
+		if scaledPosition(-1, r, r/2) != r/2 || scaledPosition(10000, r, 0) != r {
+			t.Fatal(r)
+		}
+		for x := int32(0); x <= r; x++ {
+			if scaledPosition(relativePosition(x, r), r, 0) != x {
+				t.Fatal(x, r)
+			}
+		}
 	}
 }

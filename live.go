@@ -260,15 +260,15 @@ type liveStep struct {
 	done        bool
 }
 type liveRun struct {
-	claimed                                                     [12]image.Point
-	id, key                                                     string
-	window                                                      uintptr
-	samples                                                     marks
-	goal, count, phase, lock, bag, cap, level, stable, attempts int
-	out, premium                                                bool
-	deadline                                                    time.Time
-	row                                                         string
-	hit                                                         image.Point
+	claimed                                    [12]image.Point
+	id, key                                    string
+	window                                     uintptr
+	samples                                    marks
+	goal, count, phase, lock, bag, cap, stable int
+	out, premium                               bool
+	deadline                                   time.Time
+	row                                        string
+	hit                                        image.Point
 }
 
 func (q *liveRun) next(f frame, now time.Time) liveStep {
@@ -279,29 +279,6 @@ func (q *liveRun) next(f frame, now time.Time) liveStep {
 	wait := func(msg string) liveStep { return liveStep{status: msg} }
 	done := func(msg string) liveStep { return liveStep{status: msg, done: true} }
 	switch q.id {
-	case "fuel":
-		l, state := f.vehicleMenu("fuel")
-		if state == "" {
-			return fail("Окно заправки закрыто")
-		}
-		level, _ := l.gauge()
-		if level >= q.goal {
-			q.stable++
-			if q.stable >= 2 {
-				return done(state)
-			}
-			return wait("Проверка уровня")
-		}
-		q.stable = 0
-		if level > q.level {
-			q.level = level
-			q.attempts = 0
-		}
-		if q.attempts >= 4 {
-			return fail("Уровень не растёт")
-		}
-		q.attempts++
-		return liveStep{from: l.atXY(0, 39), status: state}
 	case "garage":
 		l, wide := f.showroom()
 		if q.phase == 2 {
@@ -480,4 +457,30 @@ func homeState(f frame, s marks, name string) int {
 		return 1
 	}
 	return 2
+}
+
+// One attempt per menu opening. A single missed frame during layout changes
+// must not rearm Spawn.
+type garageGate struct {
+	window        uintptr
+	seen, missing int
+	fired         bool
+}
+
+func (g *garageGate) ready(h uintptr, open bool) bool {
+	if g.window != 0 && h != g.window {
+		*g = garageGate{}
+	}
+	g.window = h
+	if !open {
+		g.seen = 0
+		g.missing++
+		if g.missing >= 3 {
+			g.fired = false
+		}
+		return false
+	}
+	g.missing = 0
+	g.seen++
+	return !g.fired && g.seen >= 2
 }

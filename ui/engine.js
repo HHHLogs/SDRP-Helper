@@ -154,10 +154,11 @@ function settings(raw = {}) {
   p.samples = { ...raw?.samples };
   for (const id of ["fuel", "garage", "storage"])
     p[id].execute = raw?.[id]?.execute === true;
-  p.fuel.goal = Math.max(
-    1,
-    Math.min(100, Math.round(Number(raw?.fuel?.goal) || 90)),
-  );
+  p.fuel.singleHold = true;
+  p.fuel.goal =
+    !raw?.fuel?.singleHold && raw?.fuel?.goal === 90
+      ? 100
+      : Math.max(1, Math.min(100, Math.round(Number(raw?.fuel?.goal) || 100)));
   p.system = { record: true, ...raw?.system };
   p.fuel.manual = raw?.fuel?.manual === true;
   p.garage.cars = Array.isArray(raw?.garage?.cars)

@@ -36,24 +36,33 @@ func TestVehicleLivePump(t *testing.T) {
 	f.paint(925, 819, 69, 8, snow)
 	f.paint(867, 778, 186, 14, snow)
 	f.paint(867, 778, 46, 14, grass)
-	q := runFor("fuel", nil)
-	q.goal = 80
-	if q.next(f, time.Now()).from != image.Pt(960, 824) {
+	l, state := f.vehicleMenu("fuel")
+	if state == "" || l.atXY(0, 39) != image.Pt(960, 824) {
 		t.Fatal("hold")
 	}
+	f.paint(915, 810, 90, 28, [3]byte{})
 	f.paint(867, 778, 158, 14, grass)
-	if q.next(f, time.Now()).from != (image.Point{}) || !q.next(f, time.Now()).done {
-		t.Fatal("target")
+	if level, ok := l.fuelBar(); !ok || level < 80 || level >= 100 {
+		t.Fatal(level, ok)
 	}
-	q.goal = 100
-	for i := 0; i < 4; i++ {
-		q.next(f, time.Now())
+	f.paint(867, 778, 186, 14, grass)
+	if level, ok := l.fuelBar(); !ok || level != 100 {
+		t.Fatal(level, ok)
 	}
-	if q.next(f, time.Now()).err == "" {
-		t.Fatal("stalled")
+}
+func TestVehicleGarageGate(t *testing.T) {
+	var g garageGate
+	if g.ready(1, true) || !g.ready(1, true) {
+		t.Fatal("unstable")
 	}
-	if q.next(canvas(), time.Now()).err == "" {
-		t.Fatal("missing")
+	g.fired = true
+	for _, open := range []bool{true, false, true, true, false, false, false, true} {
+		if g.ready(1, open) {
+			t.Fatal("duplicate")
+		}
+	}
+	if !g.ready(1, true) {
+		t.Fatal("did not rearm")
 	}
 }
 func TestVehicleLiveGarage(t *testing.T) {

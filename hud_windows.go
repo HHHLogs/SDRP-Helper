@@ -114,11 +114,11 @@ func (win *hudWindow) paint(data string, ms, opacity, y int) {
 		pos := point{18 - int32((1-f)*float64(w+18)), (int32(call("GetSystemMetrics", 1)) - h) * int32(max(0, min(y, 100))) / 100}
 		switch win {
 		case &statHUD:
-			pos = point{widgetOrigin.X - w/2, widgetOrigin.Y}
+			pos = widgetPos[0]
 		case &ownedHUD:
-			pos = point{widgetOrigin.X - w/2, widgetOrigin.Y + 54}
+			pos = widgetPos[1]
 		case &addHUD:
-			pos = point{widgetOrigin.X + 118, widgetOrigin.Y + 60}
+			pos = point{widgetPos[1].X + 274, widgetPos[1].Y + 6}
 		}
 		size, src := point{w, h}, point{}
 		blend := [4]byte{0, 0, byte(f * float64(opacity) * 2.55), 1}

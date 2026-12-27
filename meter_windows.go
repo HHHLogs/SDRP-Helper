@@ -38,6 +38,29 @@ func factory(name, id string) *runtimeObject {
 	}
 	return obj
 }
+
+// The labels in Roblox diagnostics are English even on Russian Windows.
+func englishOCR(engines *runtimeObject) *runtimeObject {
+	languages := factory("Windows.Globalization.Language", "{9b0252ac-0c27-44f8-b792-9793fb66c63e}")
+	if languages == nil {
+		return nil
+	}
+	defer languages.release()
+	var name uintptr
+	combase.NewProc("WindowsCreateString").Call(uintptr(unsafe.Pointer(wide("en-US"))), 5, uintptr(unsafe.Pointer(&name)))
+	if name == 0 {
+		return nil
+	}
+	defer combase.NewProc("WindowsDeleteString").Call(name)
+	var language, engine *runtimeObject
+	if !languages.invoke(6, name, uintptr(unsafe.Pointer(&language))) || language == nil {
+		return nil
+	}
+	defer language.release()
+	engines.invoke(9, uintptr(unsafe.Pointer(language)), uintptr(unsafe.Pointer(&engine)))
+	return engine
+}
+
 func recognizeMeter(gray []byte, w, h int) string {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -52,7 +75,8 @@ func recognizeMeter(gray []byte, w, h int) string {
 	}
 	defer engines.release()
 	var engine, buf, bmp, op, result *runtimeObject
-	if !engines.invoke(10, uintptr(unsafe.Pointer(&engine))) || engine == nil {
+	engine = englishOCR(engines)
+	if engine == nil && (!engines.invoke(10, uintptr(unsafe.Pointer(&engine))) || engine == nil) {
 		return ""
 	}
 	defer engine.release()
@@ -148,22 +172,7 @@ func meter() metrics {
 			var pixels []byte
 			var w, height int
 			readClient("stats", h, "", func(_ uintptr, f frame, _ [4]int32, _ func() bool) observation {
-				// Left-side FPS / Graphics panels.
-				scale := 1
-				if f.h <= 1900 {
-					scale = 2
-				}
-				height = min(4000, f.h*scale)
-				w = min(4000, (f.w/3)*scale)
-				pixels = make([]byte, w*height)
-				for y := 0; y < height; y++ {
-					for x := 0; x < w; x++ {
-						r, g, b := f.color(x/scale, y/scale)
-						if r+g+b < 460 {
-							pixels[y*w+x] = 255
-						}
-					}
-				}
+				pixels, w, height = meterSheet(f)
 				return observation{}
 			})
 			var v metrics
@@ -179,4 +188,62 @@ func meter() metrics {
 		return metrics{}
 	}
 	return c.values
+}
+
+// Limit OCR to the Render/RTT rows, the lower Graphics panel and the
+// performance strip. Preserve antialiasing on small light text.
+func meterSheet(f frame) ([]byte, int, int) {
+	scale := 3
+	if f.h > 1500 {
+		scale = 2
+	}
+	if f.h > 2400 {
+		scale = 1
+	}
+	left := min(f.w, max(560, f.h/2))
+	top := min(f.h, max(160, f.h/6))
+	cuts := [][4]int{
+		{min(45, f.w/40), max(0, f.h/40), left, top},
+		{min(45, f.w/40), f.h * 55 / 100, left, f.h * 78 / 100},
+	}
+	span := max(left, min(1100, f.w/2))
+	for x := left; x < f.w; x += span - 100 {
+		cuts = append(cuts, [4]int{x - 100, 0, min(x+span-100, f.w), min(top, 130)})
+	}
+	w, h := 0, 0
+	for _, c := range cuts {
+		w = max(w, c[2]-c[0]+16)
+		h += c[3] - c[1] + 16
+	}
+	w *= scale
+	h *= scale
+	if w > 4000 || h > 4000 {
+		return nil, 0, 0
+	}
+	sheet := make([]byte, w*h)
+	for i := range sheet {
+		sheet[i] = 255
+	}
+	row := 8
+	for _, c := range cuts {
+		for y := c[1]; y < c[3]; y++ {
+			for x := c[0]; x < c[2]; x++ {
+				r, g, b := f.color(x, y)
+				v := min(r, g, b)
+				if v < 120 {
+					continue
+				}
+				shade := byte(max(0, 255-2*(v-120)))
+				for k := 0; k < scale; k++ {
+					off := (row*scale+k)*w + (x-c[0]+8)*scale
+					for j := 0; j < scale; j++ {
+						sheet[off+j] = shade
+					}
+				}
+			}
+			row++
+		}
+		row += 16
+	}
+	return sheet, w, h
 }

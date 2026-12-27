@@ -205,6 +205,13 @@ function cancelCapture() {
   capture = null;
 }
 window.hot = (key) => {
+  if (key === p.panic && garageWatching) {
+    p.garage.enabled = false;
+    $("garage").querySelector(".head input").checked = false;
+    watchGarage();
+    save();
+    sync();
+  }
   if (learning?.id === "routeView") {
     if (key === learning.key && !capture) {
       const target = learning;
@@ -470,6 +477,7 @@ function card(id) {
  ${actionPicker(id)}<div class="scene" hidden></div></article>`;
 }
 function updateMode() {
+  watchGarage();
   if (!app.observe) return;
   const enabled = Object.values(app.mods).some(
     (m) => m.action || (m.cfg.enabled && m.cfg.execute),
@@ -490,6 +498,7 @@ function select(role, live = false) {
   $("choose").hidden = !!role;
   $("desk").hidden = !role;
   if (!role) {
+    watchGarage();
     $("desk").replaceChildren();
     return;
   }
@@ -508,7 +517,7 @@ function select(role, live = false) {
         "<i></i>" + (app.observe ? "Наблюдение" : "Тестовый режим");
       if (app.observe)
         $("desk").querySelector("p").textContent =
-          "F2–F4 · раскройте карточку и включите «Выполнять в игре». Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
+          "Гараж с сохранённой машиной работает без бинда. Для F2–F4 раскройте карточку и включите «Выполнять в игре». Для автоподбора раскройте Border Helper и задайте лимит. Для El Diablo Box откройте любой отсек. После смены машины или разгрузки нажмите «Сбросить отсеки». Включите функцию и нажмите бинд в игре. Повторный бинд остановит работу.";
     };
     btn.onclick = () => {
       app.observe = app.observe ? null : window.sdObserve;
@@ -607,7 +616,13 @@ function select(role, live = false) {
       sync();
       save();
       if (m.cfg.enabled && m.cfg.notify)
-        hud(id, "Ожидание · " + m.cfg.bind, "Standby");
+        hud(
+          id,
+          id === "garage" && garageWatching
+            ? "Жду открытия гаража"
+            : "Ожидание · " + m.cfg.bind,
+          "Standby",
+        );
     };
     render(m);
   }

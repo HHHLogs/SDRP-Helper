@@ -682,6 +682,14 @@ window.toggleOwned = (i) => {
   runWidgets();
   if (currentTab === "widgets") widgets($("content"));
 };
+let editWidgets = false;
+window.saveWidgetPosition = (index, x, y) => {
+  const a = p.widgets.positions || [-1, -1, -1, -1];
+  a.splice(2 * index, 2, x, y);
+  p.widgets.positions = a;
+  save();
+  runWidgets();
+};
 function widgets(c) {
   c.innerHTML = `<h2>Виджеты в игре</h2><p>Две панели над активным окном Roblox. Включите нужные показатели отдельно.</p>
  <div class="widget-options">${Object.entries(widgetLabels)
@@ -693,7 +701,17 @@ function widgets(c) {
  <div class="line"><strong>${ownedNames()}</strong><button id="addOwned" class="accent" aria-label="Изменить имущество">+</button></div>
  <div id="ownedList" hidden><div class="buttons">${ownedTypes.map((v, i) => `<button data-owned="${i}" aria-pressed="${!!(p.widgets.mask & (1 << i))}">${p.widgets.mask & (1 << i) ? "✓ " : "+ "}${v}</button>`).join("")}</div></div>
  <p>Отметьте купленное жильё здесь или кнопкой + в игре. Повторный выбор снимает отметку.</p>
- <small>Откройте статистику Roblox слева. Helper читает Render и Ping через распознавание текста Windows. Если виден только RTT, он подписан отдельно. Прочерк означает, что данных нет.</small>`;
+ <div class="line"><label class="option"><input class="switch" type="checkbox" id="moveWidgets" ${editWidgets ? "checked" : ""}>Перетаскивать в игре</label><button id="resetWidgets">Вернуть наверх</button></div>
+ <small>После перемещения выключите перетаскивание для пропуска кликов. Откройте статистику Roblox слева. Helper читает Render и Ping через распознавание текста Windows. Если виден только RTT, он подписан отдельно. Прочерк означает, что данных нет.</small>`;
+  $("moveWidgets").onchange = (e) => {
+    editWidgets = e.target.checked;
+    runWidgets();
+  };
+  $("resetWidgets").onclick = () => {
+    delete p.widgets.positions;
+    save();
+    runWidgets();
+  };
   $("addOwned").onclick = () => {
     $("ownedList").hidden = !$("ownedList").hidden;
   };
@@ -720,14 +738,39 @@ function widgetImage(text, width = 312) {
   ctx.beginPath();
   ctx.roundRect(0, 0, c.width, c.height, 10);
   ctx.fill();
-  if (!plus) {
-    ctx.fillStyle = "#ff334b";
-    ctx.fillRect(9, 13, 3, 18);
-  }
   ctx.fillStyle = "white";
-  ctx.font = plus ? "22px Segoe UI" : "600 14px Segoe UI";
-  ctx.textAlign = plus ? "center" : "left";
-  ctx.fillText(text, plus ? 16 : 22, plus ? 23 : 27, plus ? 30 : width - 32);
+  if (plus) {
+    ctx.font = "22px Segoe UI";
+    ctx.textAlign = "center";
+    ctx.fillText("+", 16, 23);
+  } else {
+    if (editWidgets) {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ff4056";
+      ctx.stroke();
+    }
+    const items = text.split("    ·    ");
+    const step = (width - (width === 312 ? 42 : 4)) / items.length;
+    items.forEach((label, i) => {
+      const path =
+        width === 312
+          ? "M2 10L11 2L20 10M5 8V19H17V8M9 19V13H13V19"
+          : label.startsWith("FPS")
+            ? "M2 4H20V16H2ZM11 16V20M7 20H15M5 12L9 8L12 11L16 7"
+            : label.startsWith("Сессия")
+              ? "M20 11A9 9 0 1 1 2 11A9 9 0 1 1 20 11M11 6V11L15 13"
+              : "M3 18V16M8 18V12M13 18V8M18 18V4";
+      ctx.save();
+      ctx.translate(10 + step * i, 11);
+      ctx.strokeStyle = "#ff455d";
+      ctx.lineJoin = ctx.lineCap = "round";
+      ctx.lineWidth = 2;
+      ctx.stroke(new Path2D(path));
+      ctx.font = "600 14px Segoe UI";
+      ctx.fillText(label, 28, 16, step - 41);
+      ctx.restore();
+    });
+  }
   return c.toDataURL().split(",")[1];
 }
 function widgetText(w, m, s) {
@@ -751,7 +794,7 @@ function runWidgets() {
   const gen = ++widgetGeneration;
   if (widgetJob) clock.clear(widgetJob);
   const w = p.widgets;
-  const hide = () => sdWidgets("", "", "", 0);
+  const hide = () => sdWidgets("", "", "", 0, false, []);
   if (!Object.keys(widgetLabels).some((k) => w[k])) return hide();
   let last = "";
   async function poll() {
@@ -769,6 +812,8 @@ function runWidgets() {
             w.owned ? widgetImage(ownedNames()) : "",
             w.owned ? widgetImage("+", 32) : "",
             w.mask,
+            editWidgets,
+            w.positions || [],
           );
         else await hide();
         last = key;

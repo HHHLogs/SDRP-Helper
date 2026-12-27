@@ -62,10 +62,16 @@ func (l layout) spawner() bool {
 	return true
 }
 func (l layout) gauge() (int, bool) {
-	if !l.greenAt(-39, 31) || !l.greenAt(39, 31) || !l.check(-114, 1, dark) || !l.check(114, 1, dark) {
+	if !l.greenAt(-39, 31) || !l.greenAt(39, 31) || l.count(-39, 32, 78, 14, 1, white) < 38 {
 		return 0, false
 	}
-	if l.count(-14, -52, 28, 31, 1, white) < 100 || l.count(-39, 32, 78, 14, 1, white) < 38 {
+	return l.fuelBar()
+}
+func (l layout) fuelBar() (int, bool) {
+	if !l.check(-114, 1, dark) || !l.check(114, 1, dark) {
+		return 0, false
+	}
+	if l.count(-14, -52, 28, 31, 1, white) < 100 {
 		return 0, false
 	}
 	// Use several rows to tolerate the black amount caption over the bar.

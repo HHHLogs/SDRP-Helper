@@ -102,7 +102,9 @@ func proc(h, msg, w, l, id, ref uintptr) uintptr {
 		}
 	case 0x312:
 		if key, ok := registered[w]; ok {
+			stopPump()
 			live = nil
+			autoGarage.run = nil
 			trunkRun = nil
 			deal = nil
 			armed.window = 0
@@ -248,10 +250,11 @@ func run(setup func()) {
 		call("ShowWindow", hwnd, 0)
 	}
 	view.Run()
+	stopPump()
 	for _, t := range timers {
 		t.Stop()
 	}
 	notices.clear()
 	propertyHUD.clear()
-	showWidgets("", "", "", 0)
+	showWidgets("", "", "", 0, false, nil)
 }

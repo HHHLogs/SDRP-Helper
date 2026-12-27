@@ -64,10 +64,14 @@ func bindLive(dir string) {
 		return states
 	})
 	view.Bind("sdLive", liveTick)
+	view.Bind("sdGarage", pollGarage)
 }
 
 func liveTick(id, key string, start bool, goal int, out, premium bool) observation {
 	if key == "" {
+		if id == "fuel" {
+			stopPump()
+		}
 		if live != nil && live.id == id {
 			live = nil
 		}
@@ -85,12 +89,36 @@ func liveTick(id, key string, start bool, goal int, out, premium bool) observati
 		if (id == "storage" || id == "garage") && !learned[id].valid() || id == "reward" && !learned["standard"].valid() && !(premium && learned["premium"].valid()) {
 			return observation{Error: "Сначала запомните образец"}
 		}
+		stopPump()
+		if id == "garage" {
+			autoGarage.fired = true
+			autoGarage.missing = 0
+		}
 		live = &liveRun{id: id, key: key, window: h, goal: goal, out: out, premium: premium, samples: learned, deadline: time.Now().Add(90 * time.Second)}
 	}
 	q := live
 	if q == nil || q.id != id || q.key != key {
 		return observation{Error: "Действие остановлено"}
 	}
+	if id == "fuel" {
+		if start {
+			startPump(*q)
+		}
+		if pump == nil {
+			return observation{Error: "Заправка остановлена"}
+		}
+		select {
+		case result := <-pump.result:
+			pump = nil
+			live = nil
+			return result
+		default:
+			return observation{State: "Удерживаю заправку"}
+		}
+	}
+	return advanceLive(q)
+}
+func advanceLive(q *liveRun) observation {
 	result := readClient("", q.window, "", func(h uintptr, f frame, rect [4]int32, refresh func() bool) observation {
 		now := time.Now()
 		previous := *q
@@ -107,8 +135,8 @@ func liveTick(id, key string, start bool, goal int, out, premium bool) observati
 				return ""
 			}}
 			var held func() string
-			if id == "fuel" || step.to != (image.Point{}) {
-				held = func() string { return liveHold(h, rect, step, q, f, refresh) }
+			if step.to != (image.Point{}) {
+				held = func() string { return liveHold(h, rect, step) }
 			}
 			if reason := pressTarget(h, t, held); reason != "" {
 				return observation{Error: reason}
@@ -116,12 +144,12 @@ func liveTick(id, key string, start bool, goal int, out, premium bool) observati
 		}
 		return observation{State: step.status, Error: step.err, Done: step.done}
 	})
-	if result.Error != "" || result.Done {
+	if live == q && (result.Error != "" || result.Done) {
 		live = nil
 	}
 	return result
 }
-func liveHold(h uintptr, rect [4]int32, step liveStep, q *liveRun, f frame, refresh func() bool) string {
+func liveHold(h uintptr, rect [4]int32, step liveStep) string {
 	start, ok := cursor()
 	if !ok {
 		return "Нет курсора"
@@ -129,23 +157,6 @@ func liveHold(h uintptr, rect [4]int32, step liveStep, q *liveRun, f frame, refr
 	guard := func(prev point) bool {
 		var current [4]int32
 		return !hotkeyPending() && call("GetForegroundWindow") == h && cursorAt(prev) && visibleAt(h, prev) && call("GetClientRect", h, uintptr(unsafe.Pointer(&current))) != 0 && current == rect
-	}
-	if q.id == "fuel" {
-		for i := 0; i < 8; i++ {
-			time.Sleep(40 * time.Millisecond)
-			if !guard(start) || !refresh() {
-				return "Заправка прервана"
-			}
-			l, state := f.vehicleMenu("fuel")
-			if state == "" {
-				return "Меню заправки исчезло"
-			}
-			level, _ := l.gauge()
-			if level >= q.goal {
-				break
-			}
-		}
-		return ""
 	}
 	end := point{int32(step.to.X), int32(step.to.Y)}
 	if call("ClientToScreen", h, uintptr(unsafe.Pointer(&end))) == 0 || !visibleAt(h, end) {
@@ -172,4 +183,50 @@ func liveHold(h uintptr, rect [4]int32, step liveStep, q *liveRun, f frame, refr
 		return "Слот сместился"
 	}
 	return ""
+}
+
+var autoGarage struct {
+	garageGate
+	run *liveRun
+}
+
+func pollGarage(action string) observation {
+	a := &autoGarage
+	if action != "poll" {
+		a.run = nil
+		a.garageGate = garageGate{fired: action == "skip"}
+		return observation{}
+	}
+	if live != nil || pump != nil || trunkRun != nil || deal != nil {
+		a.run = nil
+		return observation{}
+	}
+	if a.run != nil {
+		r := advanceLive(a.run)
+		if r.Error != "" || r.Done {
+			a.run = nil
+		}
+		return r
+	}
+	if !learned["garage"].valid() || !learned["title"].valid() {
+		return observation{Error: "Сначала запомните машину"}
+	}
+	var report observation
+	readClient("garage", 0, "", func(h uintptr, f frame, _ [4]int32, _ func() bool) observation {
+		l, _ := f.showroom()
+		if a.ready(h, l.s != 0) {
+			now := time.Now()
+			q := liveRun{window: h, id: "garage", samples: learned, deadline: now.Add(12 * time.Second)}
+			preview := q
+			if step := preview.next(f, now); step.err != "" {
+				report.State = step.err
+			} else if step.from != (image.Point{}) {
+				a.fired = true
+				a.run = &q
+				report.State = "Гараж открыт"
+			}
+		}
+		return observation{}
+	})
+	return report
 }
