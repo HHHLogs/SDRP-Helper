@@ -1278,7 +1278,7 @@ pre {
 }
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.26</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.27</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="onboard" hidden></section><section id="choose" hidden>
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -3010,6 +3010,9 @@ function routeOptions(raw = {}) {
         : "record",
     Inspect: ["box", "car"].includes(raw.Inspect) ? raw.Inspect : "",
     Follow: raw.Follow ?? true,
+    BoxWalk: raw.BoxWalk || 1800,
+    CarWalk: raw.CarWalk || 1800,
+    TurnMS: raw.TurnMS ?? 900,
     Confirm: !!raw.Confirm,
     Pause: raw.Pause || 500,
     BoxHold: raw.BoxHold || 500,
@@ -3222,6 +3225,10 @@ function routeFields() {
   const recording = p.route.Mode === "record";
   const shuttle = p.route.Mode === "shuttle";
   $("shuttleSetup").hidden = !shuttle;
+  for (const item of $("shuttleSetup").querySelectorAll(
+    ".walkTime,#turnSettings",
+  ))
+    item.hidden = !p.route.Follow || !!p.route.Inspect;
   $("routeSettings").classList.toggle("shuttling", shuttle);
   $("tripLimit").hidden = !shuttle;
   $("proofSetup").hidden = !p.route.Confirm;
@@ -3267,7 +3274,8 @@ function mountRoute() {
  <label>Действие<select name="Inspect" id="inspectGoal"><option value="">Полный цикл</option><option value="box" ${r.Inspect === "box" ? "selected" : ""}>Проверить ящик</option><option value="car" ${r.Inspect === "car" ? "selected" : ""}>Проверить машину</option></select></label>
  <small>В проверке идите сами и поворачивайте камеру. F11 запускает и останавливает проверку в Roblox. Для автоматического движения выберите «Полный цикл». Жёлтая рамка — цель найдена, зелёная — вблизи. Полоска показывает сходство с образцом.</small>
  <label class="option">По маршруту<input type="checkbox" name="Follow" class="switch" style="width:43px" ${r.Follow ? "checked" : ""}></label>
- <small>Первый проход запоминает оба направления. Схема слева показывает путь по движениям. Повтор идёт без поиска между точками до остановки F11. Подсказки можно запомнить, наведя курсор на букву E или F.</small>
+ <small>Перед каждым переходом Helper наводится на цель и рисует линию. Во время ходьбы поиск выключен. Укажите время прямого прохода от дальнего образца до каждой цели. Для подсказки наведите курсор на E или F.</small>
+ <div id="turnSettings">${num("TurnMS", "Разворот, мс · 0 для отключения", 0, 2500)}</div>
  <div class="shuttleCards">
  ${[
    ["box", "Ящик", "cargo", "E"],
@@ -3276,6 +3284,7 @@ function mountRoute() {
    .map(([id, title, icon, action], i) => {
      const k = i ? "Car" : "Box";
      return `<section><b>${svg(icon)} 0${i + 1}　${title}</b><div class="buttons">${sampleButton(id + "Far", "Издалека")}${sampleButton(id + "Near", "Вблизи")}${sampleButton(id + "Prompt", "Подсказка " + action)}</div>
+ <div class="walkTime">${num(k + "Walk", i ? "До машины, мс" : "До ящика, мс", 100, 15000)}</div>
  ${num(k + "Hold", "Удержание " + action + ", мс", 60, 5000)}
  ${i ? "<small>Автоматически F, затем загрузка F8</small>" : num("Pause", "Пауза между 6 нажатиями, мс", 100, 10000)}</section>`;
    })
