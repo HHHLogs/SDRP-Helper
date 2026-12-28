@@ -150,7 +150,7 @@ func (w *walker) resumeWalk(now time.Time) {
 	if w.opts.Mode == "shuttle" {
 		w.pathRun = commute{}
 		w.align = alignment{}
-		w.shuttle = shuttleRun{samples: w.shuttle.samples, turnAround: true}
+		w.shuttle = shuttleRun{samples: w.shuttle.samples}
 		w.shuttle.next = now.Add(400 * time.Millisecond)
 		w.cargo = routeCargo{}
 		w.status.Stage = "Снова к ящику"

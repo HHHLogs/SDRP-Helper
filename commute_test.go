@@ -12,7 +12,7 @@ func TestRouteCommute(t *testing.T) {
 		scale int
 		close bool
 		want  int
-	}{{100, false, 1800}, {150, false, 1200}, {75, true, 450}} {
+	}{{100, false, 1800}, {150, false, 1800}, {75, true, 1800}} {
 		c := planLeg(sight{x: 163, y: 70, score: .9, scale: tc.scale, closeSample: tc.close}, 1800, now)
 		a, b := c.endpoints(1920, 1080)
 		if c.phase != preview || c.duration.Milliseconds() != int64(tc.want) || a.X != 960 || b != image.Pt(978, 420) {
@@ -68,4 +68,33 @@ func TestRouteMovingPrompt(t *testing.T) {
 	}); !hit.prompt {
 		t.Fatal("prompt")
 	}
+}
+
+func TestRouteCircularSearch(t *testing.T) {
+	for _, car := range []bool{true, false} {
+		n := navigator{precise: true, halfTurnMS: 900, car: car}
+		now := time.Now()
+		turned := 0
+		for i := 0; i < 27; i++ {
+			m := n.plan(sight{ambiguous: i >= 10 && i < 13}, now.Add(time.Duration(i)*time.Second))
+			if m.err != "" || m.key != 0 && m.key != rightTurn {
+				t.Fatal(i, m)
+			}
+			turned += m.ms
+		}
+		if turned < 1800 {
+			t.Fatal("search stopped short", turned)
+		}
+		hit := sight{score: .96, x: 160, y: 64, scale: 100}
+		if n.plan(hit, now).key != 0 || n.plan(hit, now).key != forward {
+			t.Fatal("could not lock late target")
+		}
+	}
+	n := navigator{precise: true, halfTurnMS: 2500}
+	for i := 0; i < 100; i++ {
+		if n.decide(sight{}).err != "" {
+			return
+		}
+	}
+	t.Fatal("unbounded search")
 }

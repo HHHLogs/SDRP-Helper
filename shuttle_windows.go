@@ -14,7 +14,8 @@ type shuttleRun struct {
 	purchases    int
 	waitingProof time.Time
 	retriedF     bool
-	turnAround   bool
+	corrections  int
+	stalled      int
 }
 
 func (w *walker) startShuttle(o walkOptions) string {
@@ -96,15 +97,6 @@ func (w *walker) shuttleTick(now time.Time) string {
 	if w.opts.Inspect == "" && (modifiersHeld() || walkMask(true) != 0) {
 		return "Ручное управление · маршрут остановлен"
 	}
-	if n.turnAround && w.opts.Follow && w.opts.Inspect == "" && w.opts.TurnMS > 0 {
-		n.turnAround = false
-		if err := w.apply(walkStep{Mask: rightTurn}); err != "" {
-			return err
-		}
-		w.status.Stage = "Разворачиваюсь"
-		n.next = now.Add(time.Duration(w.opts.TurnMS) * time.Millisecond)
-		return ""
-	}
 	var scene *plane
 	var hit sight
 	var proof bool
@@ -183,14 +175,17 @@ func (w *walker) onSight(scene *plane, hit sight, proof bool, now time.Time) str
 		if !now.Before(w.pathRun.deadline) {
 			return "Не подтверждено прибытие · проверьте время перехода"
 		}
-		if !hit.near {
+		// Only a fresh, centred, stable target permits a short extension.
+		// Never search while W is held or walk towards a lost target.
+		if !hit.near && (hit.score == 0 || hit.tracked || hit.recovering || hit.ambiguous || hit.scale <= 0 || abs(hit.x-planeW/2) > 24) {
 			n.previous = sight{}
 			w.status.Stage = "Подтверждаю прибытие"
 			n.next = now.Add(110 * time.Millisecond)
 			return ""
 		}
 	}
-	n.precise = w.opts.Follow && w.pathRun.phase == looking
+	n.precise = w.opts.Follow && w.opts.TurnMS > 0 && w.pathRun.phase == looking
+	n.halfTurnMS = w.opts.TurnMS
 	m := n.plan(hit, now)
 	if m.err != "" {
 		return m.err
@@ -211,12 +206,25 @@ func (w *walker) onSight(scene *plane, hit sight, proof bool, now time.Time) str
 	if w.opts.Follow {
 		switch m.key {
 		case forward:
-			if w.pathRun.phase != looking {
-				return "Цель вне радиуса взаимодействия"
-			}
 			ms := w.opts.BoxWalk
 			if n.car {
 				ms = w.opts.CarWalk
+			}
+			if w.pathRun.phase == arrival {
+				prev := w.pathRun.target
+				if hit.closeSample && !prev.closeSample || hit.closeSample == prev.closeSample && hit.scale > prev.scale || n.nearY > 0 && abs(hit.y-n.nearY)+2 <= abs(prev.y-n.nearY) {
+					n.stalled = 0
+				} else {
+					n.stalled++
+				}
+				if n.stalled > 2 || n.corrections >= 6 {
+					return "Нет продвижения · проверьте проход и время ходьбы"
+				}
+				n.corrections++
+				ms = min(550, max(120, ms/4))
+				if hit.closeSample {
+					ms = min(ms, 220)
+				}
 			}
 			w.pathRun = planLeg(hit, ms, now)
 			if w.pathRun.phase != preview {
@@ -287,7 +295,7 @@ func (w *walker) finishPress(now time.Time) {
 		w.pathRun = commute{}
 		w.align = alignment{}
 		n.navigator = navigator{car: true}
-		n.turnAround = true
+		n.corrections, n.stalled = 0, 0
 		n.hit = sight{}
 		w.status.Target = ""
 		w.status.Stage += " · к машине"

@@ -262,6 +262,7 @@ func (t *goalTrack) find(p *plane, near, far mark) sight {
 
 type navigator struct {
 	precise                                      bool
+	halfTurnMS                                   int
 	track                                        goalTrack
 	uncertain                                    int
 	car                                          bool
@@ -303,11 +304,35 @@ const (
 	rightTurn = 1 << 9
 )
 
+// Sweep in one direction, stopping for a frame at each heading. Budget
+// actual key-down commands, not the time spent in capture and OCR.
+func (n *navigator) sweep(name string) motion {
+	n.previous = sight{}
+	n.track = goalTrack{}
+	n.unstable, n.uncertain = 0, 0
+	step := min(100, max(50, n.halfTurnMS/12))
+	// Allow extra travel for key ramp-up and slower cameras.
+	budget := max(3600, 2*n.halfTurnMS+2*step)
+	if n.scans*step >= budget {
+		return motion{err: "Круговой поиск завершён · не вижу " + name}
+	}
+	n.scans++
+	return motion{key: rightTurn, ms: step, stage: "Круговой поиск · ищу " + name}
+}
+
 func (n *navigator) decide(hit sight) motion { return n.plan(hit, time.Now()) }
 func (n *navigator) plan(hit sight, now time.Time) motion {
 	name, where := "ящик", "к ящику"
 	if n.car {
 		name, where = "машину", "к машине"
+	}
+	if n.precise && (hit.tracked || hit.ambiguous || hit.recovering) {
+		n.previous = sight{}
+		n.uncertain++
+		if n.uncertain >= 3 {
+			return n.sweep(name)
+		}
+		return motion{stage: "Уточняю положение цели"}
 	}
 	if hit.ambiguous || hit.recovering {
 		n.previous = sight{}
@@ -321,6 +346,9 @@ func (n *navigator) plan(hit sight, now time.Time) motion {
 	if hit.score == 0 {
 		n.previous = sight{}
 		n.misses++
+		if n.precise {
+			return n.sweep(name)
+		}
 		if n.searchStart.IsZero() {
 			n.searchStart = now
 		}
@@ -337,6 +365,9 @@ func (n *navigator) plan(hit sight, now time.Time) motion {
 	n.previous = hit
 	if prev.score == 0 || abs(prev.x-hit.x) > 4 || abs(prev.y-hit.y) > 5 || prev.near != hit.near || prev.prompt != hit.prompt {
 		n.unstable++
+		if n.precise && n.unstable > 4 {
+			return n.sweep(name)
+		}
 		if n.unstable > 16 {
 			return motion{err: "Цель нестабильна · обновите образец"}
 		}

@@ -24,20 +24,14 @@ type commute struct {
 	drawn           bool
 }
 
-// Calibrated time refers to the far sample at its original scale. Apparent
-// size is inversely proportional to distance at constant field of view.
-// Near references use a separate scale, so never compare those directly.
+// The two fixed endpoints use the measured walking time. Template
+// scale depends on camera zoom and cannot reliably measure distance.
 func planLeg(hit sight, ms int, now time.Time) commute {
 	if hit.score == 0 || hit.near || hit.ambiguous || hit.recovering || hit.tracked || hit.scale <= 0 {
 		return commute{}
 	}
 	if ms == 0 {
 		ms = 1800
-	}
-	if hit.closeSample {
-		ms = ms * max(10, 100-hit.scale) / 100
-	} else {
-		ms = ms * 100 / hit.scale
 	}
 	return commute{phase: preview, target: hit, duration: time.Duration(max(100, min(15000, ms))) * time.Millisecond, deadline: now.Add(2 * time.Second)}
 }

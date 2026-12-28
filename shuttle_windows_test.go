@@ -225,4 +225,45 @@ func TestRoutePlannedTravel(t *testing.T) {
 		}
 		probePump(h)
 	}
+
+	// Six purchases, missed distance, fresh approach, F, then automatic F8.
+	w.shuttle = shuttleRun{}
+	w.opts.CarHold = 150
+	now := time.Now()
+	for i := 0; i < 6; i++ {
+		w.finishPress(now)
+	}
+	if !w.shuttle.car {
+		t.Fatal("sixth purchase did not switch goal")
+	}
+	w.pathRun = commute{phase: arrival, target: sight{scale: 100}, deadline: now.Add(3 * time.Second)}
+	hit := sight{score: .96, x: 160, y: 64, scale: 135}
+	for i := 0; i < 2; i++ {
+		if err := w.onSight(new(plane), hit, false, now); err != "" {
+			t.Fatal(err)
+		}
+	}
+	if w.pathRun.phase != preview || w.shuttle.corrections != 1 {
+		t.Fatal("missing approach")
+	}
+	w.drawPath()
+	at := w.pathRun.start
+	if err := w.shuttleTick(at); err != "" || w.held != forward {
+		t.Fatal("approach", err)
+	}
+	if err := w.shuttleTick(at.Add(time.Second)); err != "" || w.held != 0 {
+		t.Fatal("release", err)
+	}
+	hit.near, hit.prompt = true, true
+	for i := 0; i < 2; i++ {
+		if err := w.onSight(new(plane), hit, false, at.Add(1500*time.Millisecond)); err != "" {
+			t.Fatal(err)
+		}
+	}
+	if w.held != interact {
+		t.Fatal("missing F")
+	}
+	if err := w.shuttleTick(w.shuttle.next); err != "" || !w.status.Loading || w.cargo.phase != "wait" || w.held != 0 {
+		t.Fatal("automatic F8", err)
+	}
 }
