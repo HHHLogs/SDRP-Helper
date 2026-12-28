@@ -1278,7 +1278,7 @@ pre {
 }
 </style>
 <body>
-<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.27</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
+<header><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI2YzMjgzYiIgcng9IjE1Ii8+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xOSAxM0g1NEw0OCAyM0gyNEwyMiAyN0g0N0wzNiA1MUg5TDE0IDQxSDMwTDMyIDM3SDdaIi8+PC9zdmc+Cg==" width="35" alt=""><strong>SAN DIEGO <em>HELPER</em></strong><small>v1.28</small><span class="grow"></span><span class="test"><i></i>Тестовый режим</span><button id="hubOpen" hidden>Панель</button><button id="prefs" aria-label="Настройки"></button></header>
 <main>
 <section id="onboard" hidden></section><section id="choose" hidden>
 <div class="eyebrow">SAN DIEGO ROLEPLAY</div>
@@ -3275,7 +3275,7 @@ function mountRoute() {
  <small>В проверке идите сами и поворачивайте камеру. F11 запускает и останавливает проверку в Roblox. Для автоматического движения выберите «Полный цикл». Жёлтая рамка — цель найдена, зелёная — вблизи. Полоска показывает сходство с образцом.</small>
  <label class="option">По маршруту<input type="checkbox" name="Follow" class="switch" style="width:43px" ${r.Follow ? "checked" : ""}></label>
  <small>Перед каждым переходом Helper наводится на цель и рисует линию. Во время ходьбы поиск выключен. Укажите время прямого прохода от дальнего образца до каждой цели. Для подсказки наведите курсор на E или F.</small>
- <div id="turnSettings">${num("TurnMS", "Разворот, мс · 0 для отключения", 0, 2500)}</div>
+ <div id="turnSettings">${num("TurnMS", "Время поворота на 180°, мс · 0 для обычного поиска", 0, 2500)}</div>
  <div class="shuttleCards">
  ${[
    ["box", "Ящик", "cargo", "E"],
